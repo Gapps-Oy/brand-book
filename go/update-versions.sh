@@ -50,7 +50,7 @@ if [ "$pcre2_v" != "$PCRE2_VERSION" ]; then
   "$go/update-pcre2.sh" "$PWD/pcre2-src"
 fi
 sed -e "s/^GO_VERSION=.*/GO_VERSION=$go_v/" -e "s/^GO_SHA256=.*/GO_SHA256=$go_sha/" \
-  -e "s/^ZIG_VERSION=.*/ZIG_VERSION=$zig_v/" -e "s/^ZIG_SHA256=.*/ZIG_SHA256=$zig_sha/" \
+  -e "s/^ZIG_VERSION=.*/ZIG_VERSION=$zig_v/" -e "s/^ZIG_SHA256_LINUX_X86_64=.*/ZIG_SHA256_LINUX_X86_64=$zig_sha/" \
   -e "s/^PCRE2_VERSION=.*/PCRE2_VERSION=$pcre2_v/" -e "s/^PCRE2_SHA256=.*/PCRE2_SHA256=$pcre2_sha/" \
   "$go/versions.env" > versions.env.new
 mv versions.env.new "$go/versions.env"
