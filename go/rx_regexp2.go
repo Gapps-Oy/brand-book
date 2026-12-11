@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/dlclark/regexp2"
+	"github.com/dlclark/regexp2/v2"
 )
 
 // Python's \w is alphanumeric (L, Nd, Nl, No) plus underscore, unlike .NET's \w, which adds
@@ -180,7 +180,7 @@ func (w *worker) each(r *rx, s *subj, emit func(m *match) bool) error {
 		for i := 0; i < r.ncap; i++ {
 			g[2*i], g[2*i+1] = -1, -1
 			if gr := m.GroupByNumber(i); gr != nil && len(gr.Captures) > 0 {
-				g[2*i], g[2*i+1] = gr.Index, gr.Index+gr.Length
+				g[2*i], g[2*i+1] = gr.RuneIndex, gr.RuneIndex+gr.RuneLength
 			}
 		}
 		if !emit(&match{sub: s, g: g}) {

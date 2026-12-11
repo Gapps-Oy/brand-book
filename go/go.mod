@@ -2,7 +2,7 @@ module checkgo
 
 go 1.27.5
 
-require github.com/dlclark/regexp2 v1.12.0
+require github.com/dlclark/regexp2/v2 v2.14.0
 
 require (
 	golang.org/x/mod v0.44.0 // indirect
