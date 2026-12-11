@@ -3,6 +3,9 @@
 # Usage: go/update-pcre2.sh DIR, where DIR is the unpacked pcre2-X.Y release whose signature
 # has been checked. The source is copied unchanged; config.h, pcre2.h and pcre2_chartables.c
 # are the generic copies PCRE2 ships for builds without configure. Needs a C compiler as cc.
+# go/pcre2 is an unmodified copy of the release, holding only the files the checker compiles,
+# and only this script replaces it. A security update of PCRE2 is therefore a copy, and the
+# diff against the release shows nothing of ours that a later update could lose.
 set -eu
 src=$(cd "$1" && pwd)
 cd "$(dirname "$0")"

@@ -202,8 +202,9 @@ var prefilters = map[string]func(*pline) bool{
 	`^{suomi}#+\s+\S+(?:\s+\S+)*?\s+-?(?P<osuma>(?!(?:{erisnimet}))(?![A-ZÅÄÖ]{2,}\b)[A-ZÅÄÖ]\w*)`: func(l *pline) bool { return strings.HasPrefix(l.text, "#") },
 }
 
-// noPrefilter turns off every prefilter and the vocabulary gate so that each line is tried.
-// It exists for differential testing.
+// noPrefilter, set by NO_PREFILTER=1, turns off every prefilter and the vocabulary gate so that
+// each line is tried. A prefilter may only skip lines the pattern cannot match, and running
+// with and without it and comparing the output is how a wrong prefilter is found.
 var noPrefilter = os.Getenv("NO_PREFILTER") == "1"
 
 // The literal derivation and the Aho-Corasick scanner below are adapted from Vale v3.30.0,
@@ -1101,6 +1102,9 @@ func main() {
 		out = os.Stderr
 	}
 	var w bytes.Buffer
+	// Exit code 0 means no finding of severity virhe, 1 that there is one, and 2 that a file or
+	// rule could not be read or a rule was skipped as too slow. Code 2 wins over 1, because a
+	// skipped rule means the result may be incomplete and a caller must not treat it as checked.
 	exit := 0
 	for _, f := range all {
 		if f.Severity == "virhe" {

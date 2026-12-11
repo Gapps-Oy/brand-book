@@ -1,7 +1,11 @@
 #!/bin/sh
 # Build the checker for every platform into gapps-brand/bin, with the Go and zig versions of
 # go/versions.env. Linux and macOS binaries link PCRE2 through cgo with zig cc as the C
-# compiler; Windows binaries are pure Go with regexp2. A C compiler warning fails the build.
+# compiler; Windows binaries are pure Go with regexp2. A C compiler warning fails the build,
+# through -Werror in the cgo flags of rx_pcre2.go, so that a new warning is read and not missed.
+# The build is reproducible: versions are pinned in versions.env, -trimpath and an empty build
+# id keep paths out of the binary, and CI rebuilds every binary and fails unless it is identical
+# to the committed one, so a binary can be traced to its source.
 set -eu
 cd "$(dirname "$0")"
 . ./versions.env

@@ -5,6 +5,12 @@ package main
 // The regexp2 tag builds this engine elsewhere so that tests can compare it.
 // On Windows the checker uses the pure Go regexp2 engine instead of PCRE2 with JIT, because
 // Arbitrary Code Guard and EDR products there can block the executable memory a JIT needs.
+// Linux and macOS use PCRE2 with JIT (rx_pcre2.go). The output of both engines is
+// byte-identical, and testdata/expected holds that.
+//
+// regexp2 has no step limit, so a slow rule is stopped by a one second clock on each search
+// (matchTimeout). The rule is then skipped on that line and the run ends with exit code 2, so
+// that one rule cannot stall a run.
 
 import (
 	"errors"

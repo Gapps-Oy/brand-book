@@ -63,7 +63,12 @@ builds all six binaries into `gapps-brand/bin` with `SHA256SUMS`. CI installs
 the pinned tools with `go/install-tools.sh`, which checks each download
 against its SHA-256. Commit
 the binaries it builds: CI rebuilds them and fails unless they are
-identical. A C compiler warning fails the build.
+identical, because a reproducible build lets anyone trace a binary to its source.
+A C compiler warning fails the build, so that a new warning is read and not missed.
+
+`testdata/expected` is the specification of the checker's output. Change it only with
+`testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update`, and judge from the pull
+request diff of `testdata/expected` whether each new, changed or lost finding is right.
 
 Test a change in `go/` with `go vet ./...` and `go test ./...`, the same
 two with `-tags regexp2` for the Windows engine, and
@@ -71,8 +76,9 @@ two with `-tags regexp2` for the Windows engine, and
 `NO_JIT=1`. Building with `-tags regexp2` also gives a local binary with
 the Windows engine for `testdata/run.sh`.
 
-Never edit `go/pcre2` by hand. Only `go/update-pcre2.sh` replaces it, from
-a signed PCRE2 release. The weekly workflow `update.yml` opens a pull
+Never edit `go/pcre2` by hand. It is an unmodified copy of a PCRE2 release that
+holds only the files the checker compiles, and only `go/update-pcre2.sh` replaces
+it, from a signed PCRE2 release, so that a security update of PCRE2 is a copy. The weekly workflow `update.yml` opens a pull
 request from `auto/update` with new Go, zig and PCRE2 versions and Go
 modules. A maintainer reviews its diff and approves it after the required
 checks pass, like any other change.

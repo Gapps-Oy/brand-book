@@ -34,6 +34,6 @@ The input is the person's text files and the two CSV files. The output is the `f
 
 ## When it fails
 
-The exit code is 0 when no finding is a `virhe`, 1 when at least one is, and 2 when a file or the rules cannot be read or a rule was too slow on a line. A slow rule is named on stderr and skipped on that line only. On macOS and Linux a rule is slow when PCRE2 reaches its limit of 20 million steps, and on Windows when regexp2 has spent one second on one search. The rest of the file is still checked, and the findings are still printed.
+The exit code is 0 when no finding is a `virhe`, 1 when at least one is, and 2 when a file or the rules cannot be read or a rule was too slow on a line. A slow rule is named on stderr and skipped on that line only, so that one rule cannot stall a run, and the exit code 2 tells the person that the result may be incomplete. On macOS and Linux a rule is slow when PCRE2 reaches its limit of 20 million steps, and on Windows when regexp2 has spent one second on one search. The rest of the file is still checked, and the findings are still printed.
 
 When the skill was downloaded through a browser as an archive, macOS Gatekeeper or Windows SmartScreen may refuse the unsigned binary. A clone made with git is not marked as downloaded. The person then allows the binary in the system settings, or clones the repository with git.

@@ -32,4 +32,4 @@ The input is the draft file and the two CSV files of the skill. The output the m
 
 ## When it fails
 
-Exit code 2 means a file or the rules could not be read, for example when the skill folder was copied without `vocabulary`, or that a rule was too slow on a line. A slow rule hits the PCRE2 match or depth limit of 20 million steps on Linux and macOS or the one-second clock on Windows. It is skipped on that line, stderr names the file, line and rule, and the other findings are still in the JSON. The model then reports the error or the skipped rule instead of handing over text it calls checked.
+Exit code 2 means a file or the rules could not be read, for example when the skill folder was copied without `vocabulary`, or that a rule was too slow on a line. A slow rule hits the PCRE2 match or depth limit of 20 million steps on Linux and macOS or the one-second clock on Windows. It is skipped on that line so that one rule cannot stall a run, stderr names the file, line and rule, and the other findings are still in the JSON. The model then reports the error or the skipped rule instead of handing over text it calls checked.

@@ -2,6 +2,18 @@
 
 package main
 
+// Engine for Linux and macOS: PCRE2 with its JIT, linked through cgo. It is not used on
+// Windows, where Arbitrary Code Guard and EDR products can block the executable memory a JIT
+// needs, so regexp2 serves there (rx_regexp2.go). Both engines give byte-identical output,
+// which testdata/run.sh holds by comparing each against testdata/expected.
+//
+// A pattern whose JIT compile fails, because the system refuses executable memory, runs on
+// the PCRE2 interpreter with the same limits. The checker therefore works where JIT memory
+// is blocked, and NO_JIT=1 forces that path so the tests can run it anywhere.
+//
+// A rule that reaches the match or depth limit is skipped on that line and the run ends with
+// exit code 2, so that one slow rule cannot stall a run.
+
 /*
 #cgo CFLAGS: -I${SRCDIR}/pcre2/src -DHAVE_CONFIG_H -DPCRE2_CODE_UNIT_WIDTH=8 -DSUPPORT_JIT -DSUPPORT_UNICODE -DPCRE2_STATIC -O2 -Wall -Wextra -Werror
 #include <pcre2.h>
@@ -68,7 +80,8 @@ import (
 )
 
 // noJIT, set by NO_JIT=1, skips the JIT so that every pattern is interpreter-only, as when
-// the system refuses JIT memory. It sits next to NO_PREFILTER as a test switch.
+// the system refuses JIT memory. Without it the interpreter path would go untested on hosts
+// that allow the JIT. It sits next to NO_PREFILTER as a test switch.
 var noJIT = func() C.int {
 	if os.Getenv("NO_JIT") == "1" {
 		return 1
