@@ -45,13 +45,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: testdata/go.mod
+          cache: false
       - name: Run one case per user path and compare with testdata/expected
         shell: bash
-        run: testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
+        env:
+          BINARY: ../gapps-brand/bin/${{ matrix.binary }}
+        run: cd testdata && go test -count=1 ./...
       - name: Run the same cases with the PCRE2 interpreter instead of the JIT
         if: ${{ !startsWith(matrix.runner, 'windows') }}
         shell: bash
-        run: NO_JIT=1 testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
+        env:
+          BINARY: ../gapps-brand/bin/${{ matrix.binary }}
+        run: cd testdata && NO_JIT=1 go test -count=1 ./...
 
   vocabulary:
     name: Vocabulary compiles with the shipped binaries on ${{ matrix.binary }}

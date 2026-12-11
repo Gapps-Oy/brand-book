@@ -26,10 +26,17 @@ jobs:
       - name: Verify the checksums of the committed binaries
         working-directory: gapps-brand/bin
         run: sha256sum -c SHA256SUMS
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: testdata/go.mod
+          cache: false
       - name: Run the user path cases with the JIT and with the interpreter
+        env:
+          BINARY: ../gapps-brand/bin/check-linux-amd64
         run: |
-          testdata/run.sh gapps-brand/bin/check-linux-amd64
-          NO_JIT=1 testdata/run.sh gapps-brand/bin/check-linux-amd64
+          cd testdata
+          go test -count=1 ./...
+          NO_JIT=1 go test -count=1 ./...
 
   release:
     name: Attest and publish the binaries
