@@ -1,14 +1,16 @@
 package main
 
 import (
-	"bufio"
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +54,8 @@ type rule struct {
 	hasOsuma bool
 	lineSafe bool
 	pre      func(*pline) bool
+	// fix replaces the term with the suggestion; only oikea_muoto rules have one.
+	fix *lazyRe
 }
 
 type finding struct {
@@ -313,8 +317,12 @@ func loadRules(root string) ([]rule, *vocabSet) {
 		if row["tyyppi"] == "erisnimi" {
 			continue
 		}
-		rules = append(rules, rule{id: row["termi"], vocabulary: true,
-			message: row["selitys"], suggestion: row["suositus"], severity: severityMap[row["tyyppi"]]})
+		r := rule{id: row["termi"], vocabulary: true,
+			message: row["selitys"], suggestion: row["suositus"], severity: severityMap[row["tyyppi"]]}
+		if row["tyyppi"] == "oikea_muoto" {
+			r.fix = newLazy(`(?<!\w)`+regexp2.Escape(row["termi"]), regexp2.IgnoreCase, true)
+		}
+		rules = append(rules, r)
 	}
 	var nl []string
 	for n := range names {
@@ -473,6 +481,90 @@ func proseLines(text string) ([]pline, bool) {
 		out = append(out, pline{no: no, text: m, lower: strings.ToLower(m), runes: utf8.RuneCountInString(m)})
 	}
 	return out, ex
+}
+
+// fix applies the oikea_muoto replacements in prose only, as check_text.py does.
+func fix(text string, rules []rule) string {
+	lines := strings.Split(text, "\n")
+	pls, _ := proseLines(text)
+	for _, pl := range pls {
+		if pl.no > len(lines) {
+			die(fmt.Errorf("line %d has a line break that --fix cannot keep", pl.no))
+		}
+		line := []rune(lines[pl.no-1])
+		masked := pl.text
+		for i := range rules {
+			r := &rules[i]
+			if r.fix == nil {
+				continue
+			}
+			re := r.fix.get()
+			var ms [][2]int
+			m, err := re.FindStringMatch(masked)
+			for err == nil && m != nil {
+				if m.String() != r.suggestion {
+					ms = append(ms, [2]int{m.Index, m.Index + m.Length})
+				}
+				m, err = re.FindNextMatch(m)
+			}
+			if err != nil {
+				die(fmt.Errorf("a rule took longer than %v on line %d", matchTimeout, pl.no))
+			}
+			for k := len(ms) - 1; k >= 0; k-- {
+				a, b := ms[k][0], ms[k][1]
+				line = append(append(append([]rune{}, line[:a]...), []rune(r.suggestion)...), line[b:]...)
+			}
+			masked = mask(string(line))
+		}
+		lines[pl.no-1] = string(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// native writes text with the platform's line ends, as Python's text mode does.
+func native(text string) []byte {
+	if runtime.GOOS == "windows" {
+		text = strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return []byte(text)
+}
+
+// pyRepr quotes a string as Python's repr does.
+func pyRepr(s string) string {
+	q := byte('\'')
+	if strings.ContainsRune(s, '\'') && !strings.ContainsRune(s, '"') {
+		q = '"'
+	}
+	var b strings.Builder
+	b.WriteByte(q)
+	for _, r := range s {
+		switch {
+		case r == '\\' || r == rune(q):
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r == ' ' || strconv.IsPrint(r):
+			b.WriteRune(r)
+		case r < 0x100:
+			fmt.Fprintf(&b, `\x%02x`, r)
+		case r < 0x10000:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		default:
+			fmt.Fprintf(&b, `\U%08x`, r)
+		}
+	}
+	b.WriteByte(q)
+	return b.String()
+}
+
+func normalise(b []byte) string {
+	text := strings.ReplaceAll(string(b), "\r\n", "\n")
+	return strings.ReplaceAll(text, "\r", "\n")
 }
 
 func isFinnish(text string) bool {
@@ -638,6 +730,7 @@ func main() {
 	args := os.Args[1:]
 	root := ""
 	asJSON := false
+	doFix := false
 	var files []string
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
@@ -649,6 +742,8 @@ func main() {
 			root = args[i]
 		case "--json":
 			asJSON = true
+		case "--fix":
+			doFix = true
 		default:
 			files = append(files, args[i])
 		}
@@ -664,10 +759,17 @@ func main() {
 		}
 		root = filepath.Dir(filepath.Dir(exe))
 	}
-	if len(files) == 0 {
-		die(fmt.Errorf("usage: check [--rules DIR] [--json] FILE..."))
-	}
 	rules, vs := loadRules(root)
+	stdin := len(files) == 0
+	var stdinText string
+	if stdin {
+		b, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			die(err)
+		}
+		stdinText = normalise(b)
+		files = []string{"<stdin>"}
+	}
 	results := make([][]finding, len(files))
 	var wg sync.WaitGroup
 	next := 0
@@ -685,12 +787,24 @@ func main() {
 				if i >= len(files) {
 					return
 				}
-				b, err := os.ReadFile(files[i])
-				if err != nil {
-					die(err)
+				var text string
+				if stdin {
+					text = stdinText
+				} else {
+					b, err := os.ReadFile(files[i])
+					if err != nil {
+						die(err)
+					}
+					text = normalise(b)
 				}
-				text := strings.ReplaceAll(string(b), "\r\n", "\n")
-				text = strings.ReplaceAll(text, "\r", "\n")
+				if doFix {
+					text = fix(text, rules)
+					if stdin {
+						os.Stdout.Write(native(text))
+					} else if err := os.WriteFile(files[i], native(text), 0o644); err != nil {
+						die(err)
+					}
+				}
 				results[i] = check(files[i], text, rules, vs)
 			}
 		}()
@@ -700,7 +814,11 @@ func main() {
 	for _, r := range results {
 		all = append(all, r...)
 	}
-	w := bufio.NewWriter(os.Stdout)
+	out := os.Stdout
+	if doFix && stdin {
+		out = os.Stderr
+	}
+	var w bytes.Buffer
 	exit := 0
 	for _, f := range all {
 		if f.Severity == "virhe" {
@@ -708,7 +826,7 @@ func main() {
 		}
 	}
 	if asJSON {
-		enc := json.NewEncoder(w)
+		enc := json.NewEncoder(&w)
 		enc.SetEscapeHTML(false)
 		enc.SetIndent("", "  ")
 		enc.Encode(all)
@@ -722,9 +840,9 @@ func main() {
 			if f.Suggestion != "" {
 				arrow = "  → " + f.Suggestion
 			}
-			fmt.Fprintf(w, "%s:%d:%d  %s  '%s': %s%s\n", f.File, f.Line, f.Column, f.Severity, m, f.Message, arrow)
+			fmt.Fprintf(&w, "%s:%d:%d  %s  %s: %s%s\n", f.File, f.Line, f.Column, f.Severity, pyRepr(m), f.Message, arrow)
 		}
 	}
-	w.Flush()
+	out.Write(native(w.String()))
 	os.Exit(exit)
 }

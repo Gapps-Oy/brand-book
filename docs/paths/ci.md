@@ -8,7 +8,7 @@
 
 ## Steps
 
-The workflow starts one job per binary on a GitHub runner of the same platform: Windows x86 and ARM, Linux x86 and ARM, and macOS ARM. Each job runs the Python checker and the binary with `--json` on every Markdown file of the repository and compares the two arrays. The job fails when they differ.
+The workflow starts one job per binary on a GitHub runner of the same platform: Windows x86 and ARM, Linux x86 and ARM, and macOS ARM. Each job runs the Python checker and the binary with `--json` on every Markdown file of the repository and compares the two arrays. It then builds a file that holds every `oikea_muoto` term in prose, code, links and comments and requires `--fix` on a file, `--fix` on stdin and a check on stdin to give the same bytes as Python, line ends included. The job fails when they differ.
 
 ## Data models
 

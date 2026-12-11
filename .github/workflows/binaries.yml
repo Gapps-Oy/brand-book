@@ -59,6 +59,35 @@ jobs:
           print(f"python {len(want)} findings, binary {len(got)} findings")
           sys.exit(0 if want == got else 1)
           PY
+      - name: Compare --fix and stdin with the Python checker
+        shell: bash
+        run: |
+          python - <<'PY'
+          import csv
+          rows = [r for r in csv.DictReader(open("gapps-brand/vocabulary/sanasto.csv", encoding="utf-8")) if r["tyyppi"] == "oikea_muoto"]
+          lines = ["# Every term the checker fixes", ""]
+          for r in rows:
+              t = r["termi"]
+              lines.append(f"Text {t} and {t.upper()} and {t.lower()}, x{t} and {t}x and {r['suositus']}.")
+              lines.append(f"Code `{t}`, [link](https://x/{t}) and <!-- {t} --> but {t} stays.")
+          open("allfix.md", "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          PY
+          bin="./gapps-brand/bin/${{ matrix.binary }}"
+          py="python gapps-brand/scripts/check_text.py"
+          for f in allfix.md README.md; do
+            cp "$f" py.md; cp "$f" go.md
+            $py --fix --json py.md > py.json || true
+            "$bin" --fix --json go.md > go.json || true
+            cmp py.md go.md
+            sed 's/py\.md/F/' py.json > a.json; sed 's/go\.md/F/' go.json > b.json; cmp a.json b.json
+            $py --fix < "$f" > py.out 2> py.err || true
+            "$bin" --fix < "$f" > go.out 2> go.err || true
+            cmp py.out go.out; cmp py.err go.err
+            $py < "$f" > py.out || true
+            "$bin" < "$f" > go.out || true
+            cmp py.out go.out
+          done
+          echo "--fix and stdin give the same bytes as Python"
 
   reproducible:
     name: Binaries match the source

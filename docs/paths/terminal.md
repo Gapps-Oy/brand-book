@@ -10,7 +10,7 @@
 
 The person runs the binary for their machine on one or more files, for example `gapps-brand/bin/check-windows-amd64.exe offer.md`. They need nothing installed. Each finding is printed as one line with the file, line, column, severity, matched text, message and suggestion.
 
-They fix the text by hand and run the checker again. For automatic fixes of spelling forms they run the Python checker with `--fix`, which needs Python 3.
+They fix the text by hand and run the checker again. The checker fixes spelling forms of the `oikea_muoto` rows itself when run with `--fix`.
 
 ## Data models
 

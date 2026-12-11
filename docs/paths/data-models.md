@@ -12,7 +12,9 @@ The checked files are read as UTF-8 text. Line ends are normalised as Python doe
 
 ## In memory
 
-`rule` is one row of either CSV. It keeps the identifier, message, suggestion and severity, whether it comes from the vocabulary, up to four compiled patterns, whether the pattern has an `osuma` group, whether it can run over a whole file, and an optional quick test that skips lines the pattern cannot match. The four patterns cover Python-faithful or native word classes and the Finnish or default heading variant, and each is compiled on first use by `lazyRe`.
+The text can also come from stdin, under the file name `<stdin>`.
+
+`rule` is one row of either CSV. It keeps the identifier, message, suggestion and severity, whether it comes from the vocabulary, up to four compiled patterns, whether the pattern has an `osuma` group, whether it can run over a whole file, an optional quick test that skips lines the pattern cannot match and, for an `oikea_muoto` row, the pattern that `--fix` replaces with the suggestion. The four patterns cover Python-faithful or native word classes and the Finnish or default heading variant, and each is compiled on first use by `lazyRe`.
 
 `vocabSet` holds all vocabulary rules as one combined pattern, plus the four-letter prefixes that a line must contain before the pattern is tried.
 
@@ -23,5 +25,7 @@ The checked files are read as UTF-8 text. Line ends are normalised as Python doe
 ## Output
 
 `finding` is one reported problem with the fields `file`, `line`, `column`, `severity`, `rule`, `match`, `message` and `suggestion`. Line and column start at 1, and the column counts code points. With `--json` the findings are written as one JSON array in the same order as the Python checker writes them. Without it each finding is one text line.
+
+With `--fix` the fixed text is written back to the file, or to stdout when it came from stdin, and the findings then go to stderr. On Windows all output uses CRLF line ends, as Python's text mode does.
 
 The exit code is 0 when no finding has the severity `virhe`, 1 when at least one does and 2 when a file or a rule cannot be read.
