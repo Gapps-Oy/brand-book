@@ -1,6 +1,10 @@
 # Brand Book, B.B.O.O.K
 Gapps brand and style library for language models and web development. It holds tone of voice, vocabulary CSV, design tokens as CSS, logos and a text checker for Linux, macOS and Windows.
 
+## Purpose
+
+The checker gives feedback on prose. A person or a language model writes a text, and the checker points out the words and punctuation that break the Gapps vocabulary and writing rules. The prose varies in quality and a language model writes much of it, so the aim is the best possible feedback and not identical output from every engine and platform. The tests compare only what the user paths describe, which is the finding with its line, column, severity, rule, matched text, message and suggestion, the fixed text of `--fix` and the exit code.
+
 ## Skill
 
 The [gapps-brand](gapps-brand/SKILL.md) skill tells a language model how to write and build in the Gapps style.
@@ -19,7 +23,7 @@ gapps-brand/bin/check-darwin-arm64 draft.md
 
 The exit code is 0 when no finding is a `virhe`, 1 when one is and 2 when a file or the rules cannot be read or a rule was too slow on a line.
 
-On Linux and macOS the checker runs PCRE2 with its JIT and falls back to the PCRE2 interpreter when the system refuses executable memory. On Windows it runs the pure Go engine regexp2, because Windows security features can block a JIT. Both give the same output. `NO_JIT=1` forces the interpreter and `NO_PREFILTER=1` turns the prefilters off, both for tests.
+On Linux and macOS the checker runs PCRE2 with its JIT and falls back to the PCRE2 interpreter when the system refuses executable memory. On Windows it runs the pure Go engine regexp2, because Windows security features can block a JIT. Both aim at the same findings, and each uses its own Unicode semantics for word characters, spaces and word boundaries. `NO_JIT=1` forces the interpreter and `NO_PREFILTER=1` turns the prefilters off, both for tests.
 
 ## Source
 
