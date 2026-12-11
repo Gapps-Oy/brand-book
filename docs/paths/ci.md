@@ -18,4 +18,4 @@ The input is the case files in `testdata/cases` and the two CSV files, or the ru
 
 ## When it fails
 
-A failing job prints the diff between `testdata/expected` and the binary's output. When the change is intended, for example a new rule or term, `testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update` writes the new expected output, and the diff of `testdata/expected` shows the change in the pull request. A change in what the checker finds is compared with the Python reference by `compare.py` in the benchmark repository before it is merged.
+A failing job prints the diff between `testdata/expected` and the binary's output. When the change is intended, for example a new rule or term, `testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update` writes the new expected output, and the diff of `testdata/expected` shows the change in the pull request. The reviewer judges from that diff whether each new, changed or lost finding is right. The output no longer has to match the Python checker it was ported from.

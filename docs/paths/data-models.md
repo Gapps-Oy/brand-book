@@ -24,7 +24,7 @@ The text can also come from stdin, under the file name `<stdin>`.
 
 ## Output
 
-`finding` is one reported problem with the fields `file`, `line`, `column`, `severity`, `rule`, `match`, `message` and `suggestion`. Line and column start at 1, and the column counts code points. With `--json` the findings are written as one JSON array in the same order as the Python checker writes them. Without it each finding is one text line.
+`finding` is one reported problem with the fields `file`, `line`, `column`, `severity`, `rule`, `match`, `message` and `suggestion`. Line and column start at 1, and the column counts code points. With `--json` the findings are written as one JSON array in the order the files were given, and within a file by line, column and rule, with the vocabulary rules first and longer terms before shorter ones. Without it each finding is one text line.
 
 With `--fix` the fixed text is written back to the file, or to stdout when it came from stdin, and the findings then go to stderr. On Windows all output uses CRLF line ends, as Python's text mode does.
 
