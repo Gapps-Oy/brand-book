@@ -45,6 +45,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build a file with every term the checker fixes
+        shell: bash
         env:
           PYTHONUTF8: "1"
         run: |
