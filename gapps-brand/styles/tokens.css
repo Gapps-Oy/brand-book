@@ -1,0 +1,48 @@
+/* Gapps design tokens. Values read from gappsgroup.com/fi on 2026-12-11. */
+:root {
+  /* Colours */
+  --gapps-blue: #0421d5;
+  --gapps-navy: #15295a;
+  --gapps-orange: #ff5c38;
+  --gapps-black: #000000;
+  --gapps-white: #ffffff;
+  --gapps-cream: #fbf8f3;
+  --gapps-mist: #eef8f9;
+
+  --color-text: var(--gapps-black);
+  --color-background: var(--gapps-white);
+  --color-primary: var(--gapps-blue);
+  --color-on-primary: var(--gapps-white);
+  --color-accent: var(--gapps-orange);
+
+  /* Fonts */
+  --font-family: "Inter", sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* Type scale: size and line height */
+  --font-size-h1: 56px;
+  --line-height-h1: 1.2;
+  --font-size-h2: 36px;
+  --font-size-h3: 26px;
+  --line-height-h3: 1.4;
+  --font-size-h4: 20px;
+  --font-size-lead: 25px;
+  --font-size-body: 18px;
+  --font-size-button: 14px;
+  --line-height-body: 1.4;
+
+  /* Corner radius */
+  --radius-pill: 100px;
+  --radius-large: 42px;
+  --radius-medium: 25px;
+  --radius-small: 12px;
+
+  /* Breakpoints, for reference in media queries */
+  --breakpoint-mobile: 767px;
+  --breakpoint-tablet: 1139px;
+  --breakpoint-desktop: 1280px;
+}
