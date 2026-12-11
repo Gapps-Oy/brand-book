@@ -2,7 +2,7 @@ id,kuvio,viesti,vakavuus
 viiva-lauseissa,"(?<=\w)[ \t]+[-–—][ \t]+(?=\w)",ei viivaa lauseiden välissä vaan piste tai pilkku,virhe
 kaksoisvali,(?<=\S)  +(?=\S),kaksi välilyöntiä peräkkäin,virhe
 huutomerkit,"!{2,}",vain yksi huutomerkki,virhe
-isot-kirjaimet,\b[A-ZÄÖ]{6,}\b,vältä isoja kirjaimia korostuksena,huomio
+isot-kirjaimet,"\b[A-ZÄÖ]{6,}\b",vältä isoja kirjaimia korostuksena,huomio
 sulkeet,"(?<=\w) \([^)]*\)",ei sulkeita proosassa vaan oma lause tai pilkku,virhe
 kauttaviiva-valein,"[ \t]/[ \t]",ei kauttaviivaa välilyönnein vaan ja tai tai,virhe
 kauttaviiva-sanojen,"(?<![\w./:])(?![A-Z]+/[A-Z]+\b)[A-Za-zÅÄÖåäö]{3,}/[A-Za-zÅÄÖåäö]{3,}(?![\w/])",ei kauttaviivaa sanojen välissä vaan ja tai tai,huomio
@@ -15,3 +15,10 @@ toistuva-sana,"(?<![\w-])(\w+)[ \t]+\1\b(?!-)",sama sana kahdesti peräkkäin,vi
 numeroitu-otsikko,^#+\s*\d+(?:\.\d+)*\.?\s,ei numeroita otsikoissa,virhe
 kaksoispiste-lauseessa,(?<=[a-zåäö]): (?=[a-zåäö]),piste toimii usein paremmin kuin kaksoispiste,huomio
 rp-lyhenne,\bRP\b,kirjoita people-relying-party,huomio
+em-viiva,—,ei em-viivaa,virhe
+vaihe-otsikko,"^#+\s*(?:Step|Vaihe)\s+\d+\s*[-–—,:]",otsikossa ei vaihenumeroa vaan nimeä sisältö,huomio
+bq-lyhenne,\bBQ\b,kirjoita BigQuery auki,huomio
+htp-lyhenne,\bhtp\b,kirjoita henkilötyöpäivä auki,huomio
+gapps-oy,\bGapps (?:OY|oy)\b,yhtiön nimi on Gapps Oy,virhe
+monday-crm,\bMonday CRM\b,tuotenimi on monday CRM pienellä,virhe
+business-id,\b(?:Business-ID|Business Id|BusinessID)\b,kirjoitusasu on Business ID,huomio
