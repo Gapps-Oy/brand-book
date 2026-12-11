@@ -1,0 +1,46 @@
+# Brand
+
+## Promise and values
+
+- Promise: "Ihmiskeskeistä techiä". Gapps makes work smooth and secure, with people first.
+- People before technology. Everything starts from the person, and the aim is joy in new ways of working.
+- A culture of development. Gapps plants the seed of a culture of smoothness and develops daily processes together with the customer.
+- Change is never finished. Change management is a shared journey rather than a project.
+- Proof points used on the site: 15 years of experience, over 600 customers, Google Cloud Partner of the Year 2025 in Finland.
+
+## Tone
+
+- Warm and relaxed, partly colloquial, never sloppy.
+- Concrete before abstract. Numbers, customer names and quotes carry the trust.
+- Speak to one reader as "sinä" and about Gapps as "me".
+
+## Logo
+
+- `assets/logo.svg`: blue mark `#0421D5` and black wordmark "Gapps", 131×32.
+- `assets/logo-white.svg`: all white, for blue or dark backgrounds.
+- Never recolour, stretch, rotate or add effects to the logo.
+
+## Colours
+
+| Token | Value | Use |
+|---|---|---|
+| `--gapps-blue` | `#0421D5` | brand colour, buttons, links, logo mark |
+| `--gapps-navy` | `#15295A` | dark surfaces and headings on light tints |
+| `--gapps-orange` | `#FF5C38` | accent, used sparingly |
+| `--gapps-black` | `#000000` | body text |
+| `--gapps-white` | `#FFFFFF` | background, text on blue |
+| `--gapps-cream` | `#FBF8F3` | warm section background |
+| `--gapps-mist` | `#EEF8F9` | cool section background |
+
+The hero uses a strong yellow photo background with a white pattern. Its exact value lives in the image, not in CSS, so it is not a token.
+
+## Typography
+
+- Inter for everything, weights 400, 500, 600, 700 and 800.
+- Headings in weight 800, body in 400, buttons in 600.
+- Large, airy body text: 25 px with 1.4 line height on the web page.
+
+## Imagery
+
+- Real people at work, cropped close, with a bold coloured background.
+- Customer stories with the person's name and title.

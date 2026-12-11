@@ -1,0 +1,11 @@
+termi,suositus,tyyppi,selitys
+IT palvelutalo,IT-palvelutalo,oikea_muoto,lyhenne liitetään yhdysmerkillä
+Google Cloud infrastruktuuri,Google Cloud -infrastruktuuri,oikea_muoto,monisanainen alkuosa välilyönnillä ja yhdysmerkillä
+Google Workspace ratkaisu,Google Workspace -ratkaisu,oikea_muoto,monisanainen alkuosa välilyönnillä ja yhdysmerkillä
+Monday.com,monday.com,oikea_muoto,tuotenimi pienellä
+Jumpcloud,JumpCloud,oikea_muoto,tuotenimen kirjoitusasu
+Fresh desk,Freshdesk,oikea_muoto,tuotenimen kirjoitusasu
+G Suite,Google Workspace,kielletty,vanha tuotenimi
+asiakkailleen,asiakkaille tai sinulle,vältä,puhuttele lukijaa sinä-muodossa
+maailmanluokan,konkreettinen näyttö,vältä,ei superlatiiveja ilman lähdettä
+ratkaisutoimittaja,teknologiakumppani,vältä,Gapps on kumppani eikä pelkkä toimittaja
