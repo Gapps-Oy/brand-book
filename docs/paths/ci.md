@@ -56,7 +56,7 @@ Each decision here has its reason, so that a reader can reproduce it. The securi
 
 ### Release cadence
 
-Upstream projects release on Tuesday in California time. The Wednesday run at 03:00 UTC updates everything to the latest release and tests it. On Thursday a human reads the test results and approves publishing. The reason is that a security fix reaches a binary only through a rebuild, so everything updates automatically to the latest, and a fixed day for the human review keeps the approval deliberate and not a reaction to each upstream release. Nothing is published when it does not build or has an error, a vulnerability or a warning.
+Upstream projects release on Tuesday in California time. The Wednesday run at 03:00 UTC updates everything to the latest release that is at least seven days old and tests it, so a release of Tuesday is picked on the Wednesday of the following week. On Thursday a human reads the test results and approves publishing. The seven days are the cooldown that zizmor's dependabot-cooldown audit requires, and they let a hijacked or broken upstream release be withdrawn before it is picked; the Wednesday to Thursday review then adds a human look. The reason for the fixed days is that a security fix reaches a binary only through a rebuild, so everything updates automatically to the latest, and a fixed day for the human review keeps the approval deliberate and not a reaction to each upstream release. Nothing is published when it does not build or has an error, a vulnerability or a warning.
 
 ### Findings policy
 
@@ -64,7 +64,7 @@ Every scanner finding fails the check, warnings included. A scanner that is allo
 
 ### Repository split
 
-The Go source and the CI live in the private repository regexp-checker. It builds, tests, scans and checks reproducibility. After the Thursday approval in its environment `release`, it opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`. This repository keeps the attestation and the release. The reason is that artifact attestations in a private repository need GitHub Enterprise Cloud, and Gapps has GitHub Team, so attestations that a public verifier can check are made only in the public repository. See [using artifact attestations to establish provenance for builds](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds).
+The Go source and the CI live in the private repository regexp-checker. It builds, tests, scans and checks reproducibility. After its Wednesday tests pass, it opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`. This repository keeps the attestation and the release. The reason is that artifact attestations in a private repository need GitHub Enterprise Cloud, and Gapps has GitHub Team, so attestations that a public verifier can check are made only in the public repository. See [using artifact attestations to establish provenance for builds](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds).
 
 GitHub Team refuses required reviewers on environments of private repositories. The only human approval is therefore the pull request to this repository together with the environment `release` here.
 

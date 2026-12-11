@@ -1,7 +1,8 @@
 # Dependabot owns the SHA-pinned GitHub Actions of this repository. The Go modules and the
 # toolchain belong to the private repository regexp-checker, which builds the binaries. The
 # update runs on Wednesday at 03:00 UTC, after the upstream projects release on Tuesday in
-# California.
+# California. The cooldown of seven days means a release is picked on the Wednesday a week after
+# it appeared, as the Release cadence of docs/paths/ci.md says.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -11,6 +12,8 @@ updates:
       day: wednesday
       time: "03:00"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
