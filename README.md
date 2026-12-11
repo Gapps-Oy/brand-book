@@ -1,2 +1,18 @@
 # brand-book
 Gapps brand and style library for language models and web development: tone of voice, vocabulary CSV, design tokens as CSS, logos and a Python text checker.
+
+## Skill
+
+The [gapps-brand](gapps-brand/SKILL.md) skill tells a language model how to write and build in the Gapps style.
+
+Install it for Claude Code by copying the folder:
+
+```bash
+cp -R gapps-brand ~/.claude/skills/
+```
+
+Check a text:
+
+```bash
+python3 gapps-brand/scripts/check_text.py draft.md
+```
