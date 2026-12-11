@@ -18,7 +18,7 @@ Source of every value is gappsgroup.com/fi as read on 2026-12-11.
 python3 ~/.claude/skills/gapps-brand/scripts/check_text.py draft.md
 ```
 
-Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` replacements in place, or prints the fixed text when reading stdin. A line containing `check-text: ignore` is skipped, and so are frontmatter, code blocks, table rows, inline code, link targets, URLs and HTML comments.
+Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` replacements in place, or prints the fixed text when reading stdin. Proper names allowed mid-heading come from the `erisnimi` rows and every `suositus` in `sanasto.csv`; add a new product name there. A line containing `check-text: ignore` is skipped, and so are frontmatter, code blocks, table rows, inline code, link targets, URLs and HTML comments.
 
 ## Building a web UI or layout
 
@@ -36,7 +36,7 @@ Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` repla
 | `styles/tokens.css` | design tokens as CSS variables |
 | `styles/base.css` | base element styles |
 | `styles/components.css` | button, card, form field, quote block |
-| `vocabulary/sanasto.csv` | terms: `termi,suositus,tyyppi,selitys` |
+| `vocabulary/sanasto.csv` | terms and proper names: `termi,suositus,tyyppi,selitys` |
 | `vocabulary/regex.csv` | pattern rules: `id,kuvio,viesti,vakavuus` |
 | `scripts/check_text.py` | vocabulary and regex checker |
 | `assets/` | logo SVGs |

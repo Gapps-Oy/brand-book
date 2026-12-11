@@ -33,3 +33,10 @@ out of SLA scope,outside the Managed Service Scope,vältä,vakioitu termi
 Excluded from SLA scope,outside the Managed Service Scope,vältä,vakioitu termi
 return to customer,inform the customer and offer T&M assistance,vältä,vakioitu menettely
 close if out of scope,inform the customer and offer T&M assistance,vältä,vakioitu menettely
+Gapps,Gapps,erisnimi,yhtiön nimi
+Google,Google,erisnimi,tuotenimi
+Essentials,Essentials,erisnimi,yksikön nimi
+Happeo,Happeo,erisnimi,tuotenimi
+Freshdesk,Freshdesk,erisnimi,tuotenimi
+Tricent,Tricent,erisnimi,tuotenimi
+Suomi,Suomi,erisnimi,maan nimi

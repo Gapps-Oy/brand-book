@@ -17,23 +17,37 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 IGNORE = "check-text: ignore"
 MASK = re.compile(r"`[^`\n]+`|\]\([^)\n]*\)|<?https?://[^\s>)]+>?|<!--.*?-->")
-SEVERITY = {"kielletty": "virhe", "oikea_muoto": "virhe", "vältä": "huomio"}
+SEVERITY = {"erisnimi": "", "kielletty": "virhe", "oikea_muoto": "virhe", "vältä": "huomio"}
+
+
+FINNISH_HEADING = r"(?=#+\s.*[äöåÄÖÅ])"
+LANG_FI = re.compile(r"^lang:\s*fi\s*$", re.MULTILINE)
 
 
 def load_rules():
     rules = []
+    names = set()
     with open(ROOT / "vocabulary" / "sanasto.csv", encoding="utf-8") as f:
         for row in csv.DictReader(f):
+            # Every capitalised word of a suggestion or a proper name may start a heading word.
+            names.update(w for w in re.findall(r"[\w&.]+", row["suositus"]) if w[:1].isupper())
+            if row["tyyppi"] == "erisnimi":
+                continue
             pattern = re.compile(r"(?<!\w)" + re.escape(row["termi"]), re.IGNORECASE)
             rules.append({
-                "id": row["termi"], "pattern": pattern, "vocabulary": True,
+                "id": row["termi"], "pattern": pattern, "pattern_fi": pattern, "vocabulary": True,
                 "message": row["selitys"], "suggestion": row["suositus"],
                 "severity": SEVERITY[row["tyyppi"]], "fixable": row["tyyppi"] == "oikea_muoto",
             })
     with open(ROOT / "vocabulary" / "regex.csv", encoding="utf-8") as f:
+        alternation = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
         for row in csv.DictReader(f):
+            # {erisnimet} becomes the proper names, {suomi} limits a rule to Finnish headings
+            # unless the file declares lang: fi.
+            kuvio = row["kuvio"].replace("{erisnimet}", alternation)
             rules.append({
-                "id": row["id"], "pattern": re.compile(row["kuvio"]), "vocabulary": False,
+                "id": row["id"], "pattern": re.compile(kuvio.replace("{suomi}", FINNISH_HEADING)),
+                "pattern_fi": re.compile(kuvio.replace("{suomi}", "")), "vocabulary": False,
                 "message": row["viesti"], "suggestion": "",
                 "severity": row["vakavuus"], "fixable": False,
             })
@@ -65,12 +79,21 @@ def prose_lines(text):
         yield lineno, mask(line)
 
 
+def is_finnish(text):
+    """True when the YAML frontmatter declares lang: fi."""
+    if not text.startswith("---"):
+        return False
+    end = text.find("\n---", 3)
+    return end > 0 and bool(LANG_FI.search(text[:end]))
+
+
 def check(name, text, rules):
     findings = []
+    key = "pattern_fi" if is_finnish(text) else "pattern"
     for lineno, line in prose_lines(text):
         covered = []
         for rule in rules:
-            for m in rule["pattern"].finditer(line):
+            for m in rule[key].finditer(line):
                 if m.group(0) == rule["suggestion"]:
                     continue
                 if rule["vocabulary"]:
@@ -78,9 +101,10 @@ def check(name, text, rules):
                         continue
                     covered.append(m.span())
                 findings.append({
-                    "file": name, "line": lineno, "column": m.start() + 1,
+                    # A rule may name the offending part as the group "osuma".
+                    "file": name, "line": lineno, "column": (m.start("osuma") if "osuma" in m.re.groupindex else m.start()) + 1,
                     "severity": rule["severity"], "rule": rule["id"],
-                    "match": m.group(0), "message": rule["message"],
+                    "match": m.group("osuma") if "osuma" in m.re.groupindex else m.group(0), "message": rule["message"],
                     "suggestion": rule["suggestion"],
                 })
     return sorted(findings, key=lambda f: (f["line"], f["column"]))
