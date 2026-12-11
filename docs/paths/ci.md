@@ -4,13 +4,13 @@
 
 **Goal.** Prove that every published binary gives the findings that the user paths describe on its own operating system and CPU with the Gapps vocabulary, and that the committed binaries are the ones that were approved for publishing.
 
-**Trigger.** A pull request, a push to `main` or a manual run starts `binaries.yml`. A push to `main` that changes the binaries starts the release review, and a tag `v*` starts the release.
+**Trigger.** A pull request, a push to `main` or a manual run starts `binaries.yml`. A push to `main` that changes `gapps-brand/bin` or `gapps-brand/vocabulary` starts the release review, and a tag `v*` starts the release.
 
 ## Steps
 
 The Go source, the build and the scans live in the private repository regexp-checker. This repository holds the published binaries, the cases that depend on the Gapps vocabulary and the release. The workflow `binaries.yml` runs four kinds of job.
 
-The job Brand book style checks the repository's own Markdown with the Linux binary. Every finding fails the job, `huomio` included.
+The job Brand book style checks the repository's own Markdown with the Linux binary. The files are the tracked `*.md` files except the licence files, `NOTICE.md`, `CONTRIBUTING.md` and `testdata`. The checker exits 0 when no finding is a `virhe`, 1 when one is and 2 when a file or the rules cannot be read or a rule was too slow, so only a `virhe` finding or exit 2 fails the job. A `huomio` finding is printed and does not fail it.
 
 The workflow starts one job named User paths for each binary on a GitHub runner of the same platform. These are Windows x86 and ARM, Linux x86 and ARM, and macOS ARM and Intel. Each job runs `testdata/run.sh` with its binary. The script runs one case per user path on `testdata/cases/draft.md`, which is checked against the vocabulary in `gapps-brand/vocabulary`. The cases are findings as JSON, `--fix` on a file and on stdin, text output from a file and from stdin, and the draft with `NO_JIT=1`, which must give the same findings as with the JIT. The script compares only the data model that the user paths describe with `testdata/expected`. That is the rule, the matched text, the position, the severity, the message and the suggestion of each finding, the fixed text of `--fix` and the exit code. It does not compare bytes such as key order, spacing or the text of stderr, because the findings are feedback on prose and engines and platforms need not print identically. On Linux and macOS the job runs the cases a second time with `NO_JIT=1`, which uses the PCRE2 interpreter. The Windows jobs cover the regexp2 engine. The cases of the engine itself, which are a missing rules folder and a rule that is too slow, are tested in regexp-checker.
 
@@ -24,7 +24,7 @@ The expected results depend on the vocabulary, but the build of the code does no
 
 The build of the code does not depend on any comparison of a reproducible build.
 
-The consequence is that the build and the CI of regexp-checker never read `testdata/expected` of this repository. The cases that depend on the vocabulary stay here and test the published binaries. The build job in regexp-checker has no comparison of a reproducible build as a condition. This repository verifies the checksums and the attestations of the binaries it receives.
+The consequence is that the build and the CI of regexp-checker never read `testdata/expected` of this repository. The cases that depend on the vocabulary stay here and test the published binaries. The build job in regexp-checker has no comparison of a reproducible build as a condition. This repository verifies the checksums of the binaries it receives, in the job Binaries match their checksums. It verifies no attestation. No workflow runs `gh attestation verify`, and attestations are created only at release by `release.yml`.
 
 ## Publish flow
 
@@ -91,19 +91,19 @@ The job names are read from the workflows. A branch ruleset on `main` requires t
 | `binaries.yml` | Vocabulary compiles with the shipped binaries on each of the six binaries, such as `Vocabulary compiles with the shipped binaries on check-linux-amd64` |
 | `binaries.yml` | Binaries match their checksums |
 
-The release job is named Build, attest and publish the binaries.
+The release job in `release.yml` is named Attest and publish the binaries. It builds nothing. It runs after the job Verify and test the tagged binaries.
 
 The secrets of the update and the tag live in the repositories that use them. The checks of regexp-checker are listed in its own CI path.
 
 ## Release review
 
-`.github/workflows/release-review.yml` starts on a push to `main` that changes `gapps-brand/bin` or `gapps-brand/vocabulary`, and by hand. Before it computes a tag it waits for the six jobs Vocabulary compiles with the shipped binaries on the commit and stops unless all six passed. It then computes the next semver tag, waits for the check runs of the commit, holds a draft release note that links the green ones in a draft GitHub release, and fails when one is not green. A second job in the environment `release` then waits for a required reviewer. After the approval it creates the tag, and the tag starts `release.yml`, which attests the binaries, attaches them to the draft release and publishes it. The tag is the only way to publish, and a tag ruleset limits who can create one.
+`.github/workflows/release-review.yml` starts on a push to `main` that changes `gapps-brand/bin` or `gapps-brand/vocabulary`, and by hand. Before it computes a tag it waits for the six jobs Vocabulary compiles with the shipped binaries on the commit and stops unless all six passed. It then computes the next semver tag, waits for the check runs of the commit, holds a draft release note that links the green ones in a draft GitHub release, and fails when one is not green. A second job in the environment `release` then waits for a required reviewer. After the approval it creates the tag, and the tag starts `release.yml`, which first requires the tagged commit to be on `main`, verifies the checksums and runs the user path cases on the Linux x86 binary with the JIT and with the interpreter. It then attests the binaries, attaches them with `SHA256SUMS` to the draft release and publishes it. The tag is the only way to publish, and a tag ruleset limits who can create one.
 
 Before the approval the reviewer checks the hand-off. The pull request body names the source commit and the run id of the regexp-checker CI run. The reviewer runs the one command given in that body, `gh run download RUN -R Gapps-Oy/regexp-checker -n binaries -D DIR && diff DIR/SHA256SUMS gapps-brand/bin/SHA256SUMS` with the run id in place of RUN. The command downloads the `SHA256SUMS` artifact of that run and compares it with the `SHA256SUMS` of the pull request. A match shows that the checksums carried by the pull request are the ones that run produced. This comparison and the artifact attestation are the only evidence for the binaries. No build provenance is claimed. The check does not rebuild the binaries and does not verify that the source commit named in the body produced them.
 
 ## What blocks publishing
 
-Any of the following stops a release. A vocabulary change that the shipped binaries cannot compile blocks the release until regexp-checker hands off binaries that support it, because the skill and the binaries are released together and a new skill version must not carry a vocabulary that its binaries reject. A failure before the hand-off in regexp-checker, such as a download whose checksum or signature does not match, a build that fails or has a compiler warning, or a failing test or scan, opens no pull request. A `SHA256SUMS` that does not match the binaries fails the checksum job. A path case on any of the six platforms whose data-model output differs from `testdata/expected`, including the interpreter run with `NO_JIT=1` on Linux and macOS, fails the paths job, and a finding in the repository's own text fails the style job. A failing required check on the hand-off pull request, or a missing approval by a maintainer, keeps it from merging. Without the approval in the release review there is no tag, and only a tag `v*` starts `release.yml`.
+Any of the following stops a release. A vocabulary change that the shipped binaries cannot compile blocks the release until regexp-checker hands off binaries that support it, because the skill and the binaries are released together and a new skill version must not carry a vocabulary that its binaries reject. A failure before the hand-off in regexp-checker, such as a download whose checksum or signature does not match, a build that fails or has a compiler warning, or a failing test or scan, opens no pull request. A `SHA256SUMS` that does not match the binaries fails the checksum job. A path case on any of the six platforms whose data-model output differs from `testdata/expected`, including the interpreter run with `NO_JIT=1` on Linux and macOS, fails the paths job, and a `virhe` finding in the repository's own text fails the style job. A failing required check on the hand-off pull request, or a missing approval by a maintainer, keeps it from merging. Without the approval in the release review there is no tag, and only a tag `v*` starts `release.yml`. A tagged commit that is not on `main`, a `SHA256SUMS` mismatch or a failing Linux x86 path case in `release.yml` stops the publishing.
 
 ## Data models
 
