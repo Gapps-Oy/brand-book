@@ -35,7 +35,7 @@ base="https://github.com/PCRE2Project/pcre2/releases/download/$tag/pcre2-$pcre2_
 curl -fsSLo pcre2.tar.bz2 "$base"
 curl -fsSLo pcre2.tar.bz2.sig "$base.sig"
 export GNUPGHOME="$PWD/gnupg"
-mkdir -p -m 700 "$GNUPGHOME"
+mkdir -p "$GNUPGHOME" && chmod 700 "$GNUPGHOME"
 gpg --batch --quiet --import "$go/pcre2-signing-key.asc"
 gpg --batch --status-fd 1 --verify pcre2.tar.bz2.sig pcre2.tar.bz2 2>/dev/null > gpg.status
 # go/pcre2-signing-key.asc holds only the PCRE2 release signing key that SECURITY.md of the PCRE2 repository names.
