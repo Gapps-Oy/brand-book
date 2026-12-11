@@ -9,7 +9,7 @@ working on their behalf. It follows the
 
 - Report a bug or request a feature by opening an issue.
 - Propose a change by opening a pull request.
-- Ask questions of Jaakko Korhonen, who reviews pull requests.
+- Ask questions in an issue. The maintainers at Gapps review pull requests.
 
 ## Before you start
 

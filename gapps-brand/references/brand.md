@@ -24,7 +24,7 @@ Gapps titles are in English. Use the current title, never the old one.
 | Project Engineer or Project Architect | Project Consultant |
 | Major Incident Manager | |
 
-Write a full title as title, team and unit separated by commas: "Jaakko Korhonen, Service Lead, Secure Infrastructure & Platform, Essentials". In Finnish text the title follows the name after a comma in the same way.
+Write a full title as title, team and unit separated by commas: "Maija Meikäläinen, Service Lead, Secure Infrastructure & Platform, Essentials". In Finnish text the title follows the name after a comma in the same way.
 
 Service names follow the same rule: Operational Support, not Functional Support, Service Fee, not fixed-fee, and Maintenance Window, not Event Window. <!-- check-text: ignore -->
 

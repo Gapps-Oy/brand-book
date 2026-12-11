@@ -10,17 +10,15 @@ gapps-brand/bin/check-darwin-arm64 draft.md
 
 The skill uses the Go checker built with regexp2, running files in parallel.
 
-> eli tässä vaiheessa käytetään Go, regexp2, rinnakkain
+Decided on 11 December 2026 after the comparison below. It is the fastest variant that runs on Linux, macOS and Windows from one build machine without any library, at 73 ms on continuous-ops against Python's 389 ms. The PCRE2 variants are four times as fast again but need the PCRE2 C library on every platform. The Go checker later got `--fix` and stdin, and the Python checker left the skill.
 
-Decided on 11 December 2026 after the comparison below. It is the fastest variant that runs on Linux, macOS and Windows from one build machine without any library, at 73 ms on continuous-ops against Python's 389 ms. The PCRE2 variants are four times as fast again but need the PCRE2 C library on every platform. Python stays in the skill as the fallback and for `--fix` and stdin.
-
-When this is revisited, note that the Windows builds have not been run and that the PCRE2 variants could ship as statically linked binaries built per platform in CI.
+When this is revisited, note that the PCRE2 variants could ship as statically linked binaries built per platform in CI.
 
 ## Which technology is fastest
 
 Fastest wins, so every variant could use any trick, parallel files included. Each one was ported from the Python checker and had to give exactly the same findings before it was timed. All 19 variants gave the same 4 760 findings on Gapps-Oy/continuous-ops at commit 1c3ffe1, which is 89 Markdown files and 1.1 MB.
 
-The times are the median of 15 rounds on an Apple M1 with 8 cores, from process start to exit with `--json`. Every round ran each variant once in turn, so changes in machine load hit all variants alike. Other sessions kept the load average between 8 and 15 during the run.
+The times are the median of 15 rounds on one 8-core laptop, from process start to exit with `--json`. Every round ran each variant once in turn, so changes in machine load hit all variants alike. Other sessions kept the load average between 8 and 15 during the run.
 
 | Variant | Median | Ships with the skill |
 |---|---|---|
@@ -83,7 +81,7 @@ Java could ship as a jlink image or a GraalVM native image per platform, which w
 
 The six extra edge files came last and showed two differences. Python counts the separator `\x1f` as whitespace, so `\S` does not match it, while regexp2 and fancy-regex treat it as an ordinary character and reported a double space that Python does not. The shipped Go checker now rewrites `\s` and `\S` to Python's whitespace and gives the same findings on all seven inputs. The Rust fancy-regex variant was left as it is, because it is not used.
 
-After the choice, the shipped Go checker was hardened for an audit. Every pattern search now stops after one second and exits with code 2 and the line number, because a backtracking pattern can run for minutes on a crafted line. With the test rule `(a+)+$` on a line of 40 letters the old binary was still running after 30 seconds and the new one stopped in 1.1 seconds. The timeout costs nothing measurable, 53.3 ms against 52.6 ms on continuous-ops. The garbage collector, which had been turned off with a 2 GB memory limit, is back at the Go default. That made the parallel run 68.6 ms instead of 52.6 ms and cut peak memory from 52 MB to 21 MB on continuous-ops and from 39 MB to 17 MB on a 1 MB file. Single-threaded the difference was 215 ms against 206 ms. All runs were 20 round-robin rounds on the same M1 and gave the same 4 760 findings as Python.
+After the choice, the shipped Go checker was hardened for an audit. Every pattern search now stops after one second and exits with code 2 and the line number, because a backtracking pattern can run for minutes on a crafted line. With the test rule `(a+)+$` on a line of 40 letters the old binary was still running after 30 seconds and the new one stopped in 1.1 seconds. The timeout costs nothing measurable, 53.3 ms against 52.6 ms on continuous-ops. The garbage collector, which had been turned off with a 2 GB memory limit, is back at the Go default. That made the parallel run 68.6 ms instead of 52.6 ms and cut peak memory from 52 MB to 21 MB on continuous-ops and from 39 MB to 17 MB on a 1 MB file. Single-threaded the difference was 215 ms against 206 ms. All runs were 20 round-robin rounds on the same laptop and gave the same 4 760 findings as Python.
 
 The Go checker later got `--fix` and stdin, so it covers every use of the Python checker. On the test files, every `oikea_muoto` term in prose, code, links and comments and the 89 files of continuous-ops it gives the same bytes as Python for a fixed file, a fix on stdin and a check on stdin. It also quotes matches as Python's repr does. One difference is deliberate. A line ending in `\x85` or U+2028 makes Python's `--fix` crash with a traceback, because it counts lines in two different ways, while Go stops with exit code 2 and the line number.
 
@@ -97,4 +95,4 @@ The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on m
 
 The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform and fails unless all six give the same findings, fixed text and stdin output, line ends aside. Parity with Python is checked with `compare.py` in the benchmark repository before a change to `go/` is merged.
 
-Only the chosen Go checker lives in this repository. The Python reference checker, the other variants, the test inputs and the timing scripts are in the private Gitea repository `jaakkokorhonen/brand-book-benchmark` on Jaakko Korhonen's workstation. Its `compare.py` checks a variant against the Python checker, and its `bench_rr.py` runs the round-robin timing used above.
+Only the chosen Go checker lives in this repository. The Python reference checker, the other variants, the test inputs and the timing scripts are in a private benchmark repository outside GitHub. Its `compare.py` checks a variant against the Python checker, and its `bench_rr.py` runs the round-robin timing used above.
