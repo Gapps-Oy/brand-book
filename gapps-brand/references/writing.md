@@ -17,13 +17,22 @@ Back claims with numbers, customer names and quotes with name and title. No supe
 
 ## Punctuation and spelling
 
-- Use an en dash with spaces between clauses: "ympäristö – ihmiset huomioiden". A hyphen is only for compounds.
+- No dash between clauses. Use a full stop or a comma: "Rakennetaan yhdessä voittava digitaalinen ympäristö, ihmiset huomioiden." A hyphen is only for compounds.
+- No parentheses in prose. Write a sentence of its own or use a comma.
+- No slash between words. Write "ja" or "tai".
+- Write abbreviations out: "esimerkiksi", "toisin sanoen".
+- Prefer a full stop to a colon in the middle of a sentence.
+- No numbers in headings.
 - Join a proper name or abbreviation to a Finnish word with a hyphen: "IT-palvelutalo", "Google Cloud -infrastruktuuri", "monday.com-alusta".
 - When the first part has several words, use a space and a hyphen: "Google Cloud -kumppani".
 - Product names keep their own spelling: Google Workspace, Google Cloud, monday.com, Freshdesk, Freshservice, Happeo, JumpCloud.
 
+## Titles
+
+Write titles in English, as in the Gapps role names, and use them the same way in Finnish text. See the titles in `brand.md`.
+
 ## Example
 
-Hyvä: "Saat meiltä Google Workspacen hallinnan palveluna – käyttöönotosta käyttäjätukeen."
+Hyvä: "Saat meiltä Google Workspacen hallinnan palveluna, käyttöönotosta käyttäjätukeen."
 
 Huono: "Gapps tarjoaa asiakkailleen maailmanluokan Google Workspace ratkaisuja." <!-- check-text: ignore -->
