@@ -38,9 +38,9 @@ jobs:
       - name: Compare the binary with the Python checker on every Markdown file
         shell: bash
         run: |
-          files=$(git ls-files '*.md')
-          python gapps-brand/scripts/check_text.py --json $files > python.json || true
-          ./gapps-brand/bin/${{ matrix.binary }} --json $files > binary.json || true
+          mapfile -t files < <(git ls-files '*.md')
+          python gapps-brand/scripts/check_text.py --json "${files[@]}" > python.json || true
+          "./gapps-brand/bin/${{ matrix.binary }}" --json "${files[@]}" > binary.json || true
           python - <<'PY'
           import json, sys
           want = json.load(open("python.json", encoding="utf-8"))
