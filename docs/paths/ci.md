@@ -1,6 +1,6 @@
 # CI checks the published binaries
 
-**Role.** The GitHub Actions workflows `.github/workflows/binaries.yml`, `release-review.yml` and `release.yml`.
+**Role.** The GitHub Actions workflows `.github/workflows/binaries.yml`, `codeql.yml`, `release-review.yml` and `release.yml`.
 
 **Goal.** Prove that every published binary gives the findings that the user paths describe on its own operating system and CPU with the Gapps vocabulary, and that the committed binaries are the ones that were approved for publishing.
 
@@ -17,6 +17,8 @@ The workflow starts one job named User paths for each binary on a GitHub runner 
 The job Vocabulary compiles with the shipped binaries runs once for each of the same six binaries and platforms. Each binary loads `gapps-brand/vocabulary` as it starts and compiles every pattern. A pattern that the binary cannot compile, or a syntax error, gives an error on stderr and the exit code 2, and the job fails. The job runs on every pull request and every push to `main`, so a vocabulary change is tested against the binaries that are shipped at that time.
 
 The job Binaries match their checksums verifies every binary against `gapps-brand/bin/SHA256SUMS`.
+
+The workflow `codeql.yml` runs CodeQL with the `security-and-quality` queries on the checker source in `go/`, once for Go and once for C and C++, which covers the cgo wrappers and the vendored PCRE2 and sljit. It starts on a pull request, a push to `main`, every Monday and by hand. Both languages use the manual build mode, and the build step compiles the cgo binary in `go/` for Linux with `go build -trimpath -buildvcs=false`, with the Go version of `go/go.mod`. The workflow has the permission `contents: read`, and each job adds only `security-events: write`. The actions are pinned by full commit SHA with a version comment. The analysis writes SARIF files and does not upload them itself. The job uploads them with a category for each language and then fails when any SARIF run holds a result, so every finding fails the check, warnings included. The workflow has no suppression, no query filter, no ignored path and no configuration file that excludes anything. It does not check that `go/` exists, so it fails until the first source hand-off is merged.
 
 ## Two user rules
 
@@ -90,6 +92,8 @@ The job names are read from the workflows. A branch ruleset on `main` requires t
 | `binaries.yml` | User paths on each of the six binaries, such as `User paths on check-linux-amd64` |
 | `binaries.yml` | Vocabulary compiles with the shipped binaries on each of the six binaries, such as `Vocabulary compiles with the shipped binaries on check-linux-amd64` |
 | `binaries.yml` | Binaries match their checksums |
+| `codeql.yml` | CodeQL on go |
+| `codeql.yml` | CodeQL on c-cpp |
 
 The release job in `release.yml` is named Attest and publish the binaries. It builds nothing. It runs after the job Verify and test the tagged binaries.
 
