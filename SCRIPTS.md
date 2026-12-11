@@ -110,6 +110,34 @@ The Aho-Corasick gate saves about 6 percent on one thread. Converting lines to r
 
 Variant 1 to 6 combines all of them. It gave the same output as the others, gave the same findings and timeout messages in 20 runs with eight threads, and is the fastest or within a millisecond of it in every column: 10 percent faster than the current checker on many files and 40 percent faster on one large file. It was adopted as the shipped checker. A rule that times out is now skipped on that line with a message on stderr that names the file, line and rule, the other rules and files are still checked, and the exit code is 2. `go test` in `go/` checks that derived prefilters alone give the same findings as no prefilter on this repository's Markdown files. The other variants are in the private benchmark repository.
 
+## Simpler code against speed
+
+A review of the shipped checker against the user paths asked which speed mechanisms could go. Two metrics were used. Quality is the number of findings, and every variant below gave the same findings: 12 in `testdata/cases/draft.md`, 4 on README.md, 4 760 on continuous-ops and 2 442 in a 1 MB file. Performance is the median run time on small inputs, one draft and README.md, and on large ones, the 89 files of continuous-ops and the 1 MB file, on one 8-core laptop under load.
+
+| Variant | Draft | README | continuous-ops | 1 MB file |
+|---|---|---|---|---|
+| Shipped | 4.2 ms | 4.0 ms | 63.7 ms | 115.3 ms |
+| Before the Vale ideas | 4.2 ms | 4.0 ms | 69.4 ms | 177.6 ms |
+| Python word classes only | 4.0 ms | 4.0 ms | 61.7 ms | 104.5 ms |
+| No joined-text search | 4.1 ms | 4.0 ms | 61.7 ms | 106.5 ms |
+| No hand-written prefilters | 4.3 ms | 4.1 ms | 136.4 ms | 211.4 ms |
+| No Aho-Corasick gate | 4.2 ms | 4.3 ms | 78.0 ms | 230.1 ms |
+| One worker | 4.0 ms | 4.2 ms | 195.8 ms | 162.9 ms |
+| All five above removed | 4.6 ms | 4.9 ms | 735.3 ms | 843.8 ms |
+
+Small inputs take 4 to 5 ms whatever is removed, so no mechanism matters to the language model or terminal paths. On large inputs only two removals cost nothing: always using Python's word classes, and checking every rule line by line instead of over the joined file. A simplified checker combines those two with a clean-up. Every pattern, the masking ones included, is compiled in one place with the timeout, the test of mechanisms is replaced by `testdata/`, and the prefilter switch is renamed `NO_PREFILTER`. It is 93 lines shorter, passes every case in `testdata/` and gave byte for byte the same output on continuous-ops with and without `NO_PREFILTER=1`.
+
+The same run also timed the Go port with PCRE2 from the comparison above.
+
+| Variant | Draft | README | continuous-ops | 1 MB file |
+|---|---|---|---|---|
+| Shipped | 4.6 ms | 4.2 ms | 63.8 ms | 106.4 ms |
+| Simplified | 4.8 ms | 4.3 ms | 59.7 ms | 99.9 ms |
+| Go with PCRE2, parallel | 5.1 ms | 4.7 ms | 16.9 ms | 34.7 ms |
+| Go with PCRE2, one thread | 6.8 ms | 6.1 ms | 41.5 ms | 36.3 ms |
+
+Go with PCRE2 gave the same findings as JSON and is three to four times as fast on large inputs, but no faster on one draft. It fails most cases in `testdata/`, because it was built only for the timing comparison. It has no `--fix` and no stdin, needs `--rules`, quotes matches with double quotes, and a rule that hits the PCRE2 match limit stops the whole run with no findings. It also links the PCRE2 C library dynamically, so it cannot ship as one file per platform without a static build in CI.
+
 ## Build and run the comparison
 
 The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform with `testdata/run.sh`, which runs one case per user path and fails unless the findings, fixed text, stderr and exit code match `testdata/expected` byte for byte, line ends aside. `testdata/expected` is the specification of the checker. A change that finds more or less updates it with `testdata/run.sh BINARY --update`, and the reviewer of the pull request judges the change from its diff. Matching the Python checker is no longer required. It was the evidence that the port from Python broke nothing, and the expected output matched Python when it was first written.
