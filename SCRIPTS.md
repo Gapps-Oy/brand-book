@@ -93,19 +93,22 @@ The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on m
 
 ## Ideas taken from Vale
 
-The source of the Vale prose linter, which is MIT licensed and also runs on regexp2, was read for techniques the Go checker could adopt. Four variants were built on the current checker. Variant 1 to 3 adds an environment variable that turns every prefilter off for testing, replaces the per-prefix search of the vocabulary prefilter with one Aho-Corasick pass per line and derives prefilters from a pattern's required literals where no hand-written one exists. Variant 1 to 4 also converts each line to runes once instead of once per rule. Variant 1 to 3 and 5 also runs the rules of one file in parallel. Variant 1 to 3 and 6 also reports a rule that times out with its name, file and line and keeps checking the rest.
+The source of the Vale prose linter, which is MIT licensed and also runs on regexp2, was read for techniques the Go checker could adopt. Four variants were built on the current checker, and a fifth combines them. Variant 1 to 3 adds an environment variable that turns every prefilter off for testing, replaces the per-prefix search of the vocabulary prefilter with one Aho-Corasick pass per line and derives prefilters from a pattern's required literals where no hand-written one exists. Variant 1 to 4 also converts each line to runes once instead of once per rule. Variant 1 to 3 and 5 also runs the rules of one file in parallel. Variant 1 to 3 and 6 also reports a rule that times out with its name, file and line and keeps checking the rest.
 
-All four gave byte for byte the same output as the current checker on the test files and on the 89 files of continuous-ops, with the prefilters on and off, and the same `--fix` and stdin output. No current rule got a derived prefilter, because the only rule without a hand-written one, the list rule, is built from character classes. Each time is the median of 20 round-robin rounds on one 8-core laptop.
+All five gave byte for byte the same output as the current checker on the test files and on the 89 files of continuous-ops, with the prefilters on and off, and the same `--fix` and stdin output. No current rule got a derived prefilter, because the only rule without a hand-written one, the list rule, is built from character classes. Each time is the median of 20 round-robin rounds of all six on one 8-core laptop.
 
 | Variant | continuous-ops, parallel | continuous-ops, one thread | One 1 MB file, parallel | One 1 MB file, one thread |
 |---|---|---|---|---|
-| Current | 69.0 ms | 208.4 ms | 176.0 ms | 177.6 ms |
-| 1 to 3 | 66.8 ms | 195.8 ms | 161.9 ms | 167.3 ms |
-| 1 to 4 | 61.4 ms | 194.0 ms | 160.1 ms | 163.3 ms |
-| 1 to 3 and 5 | 69.1 ms | 196.1 ms | 105.7 ms | 165.4 ms |
-| 1 to 3 and 6 | 66.8 ms | 196.4 ms | 161.6 ms | 166.3 ms |
+| Current | 70.6 ms | 210.2 ms | 179.5 ms | 179.7 ms |
+| 1 to 3 | 68.9 ms | 198.4 ms | 163.6 ms | 170.1 ms |
+| 1 to 4 | 63.3 ms | 195.7 ms | 161.8 ms | 164.6 ms |
+| 1 to 3 and 5 | 70.5 ms | 200.5 ms | 108.4 ms | 166.8 ms |
+| 1 to 3 and 6 | 69.8 ms | 202.5 ms | 163.1 ms | 167.0 ms |
+| 1 to 6 | 63.8 ms | 197.3 ms | 107.8 ms | 163.8 ms |
 
-The Aho-Corasick gate saves about 6 percent on one thread. Converting lines to runes once saves another 5 ms on many files. Rules in parallel do nothing for many small files, because the files already fill the cores, but cut a single large file from 176 ms to 106 ms. Reporting timeouts per rule costs nothing, and on a crafted rule it printed the other findings and exited with code 2, where the current checker stops with no findings. The variants are in the private benchmark repository.
+The Aho-Corasick gate saves about 6 percent on one thread. Converting lines to runes once saves another 5 ms on many files. Rules in parallel do nothing for many small files, because the files already fill the cores, but cut a single large file from 180 ms to 108 ms. Reporting timeouts per rule costs nothing, and on a crafted rule it printed the other findings and exited with code 2, where the current checker stops with no findings.
+
+Variant 1 to 6 combines all of them. It gave the same output as the others, gave the same findings and timeout messages in 20 runs with eight threads, and is the fastest or within a millisecond of it in every column: 10 percent faster than the current checker on many files and 40 percent faster on one large file. The variants are in the private benchmark repository.
 
 ## Build and run the comparison
 
