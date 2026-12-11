@@ -23,14 +23,14 @@ json_fields() {
 }
 
 # text_fields reads findings as text lines on stdin and prints the same tab separated fields.
-# A line is FILE:LINE:COLUMN, two spaces, SEVERITY, two spaces, 'MATCH': MESSAGE and, when
+# A line is FILE:LINE:COLUMN, two spaces, SEVERITY, two spaces, "MATCH": MESSAGE with the match quoted as Go's strconv.Quote does and, when
 # there is a suggestion, two spaces, an arrow and the suggestion. The rule is not on the line.
 text_fields() {
   local t=$'\t'
   tr -d '\r' | sed -E -n \
-    -e "s/^(.*):([0-9]+):([0-9]+)  ([a-z]+)  '(.*)': (.*)  → (.*)\$/\\1${t}\\2${t}\\3${t}\\4${t}-${t}\\5${t}\\6${t}\\7/p" \
+    -e "s/^(.*):([0-9]+):([0-9]+)  ([a-z]+)  \"(.*)\": (.*)  → (.*)\$/\\1${t}\\2${t}\\3${t}\\4${t}-${t}\\5${t}\\6${t}\\7/p" \
     -e "t" \
-    -e "s/^(.*):([0-9]+):([0-9]+)  ([a-z]+)  '(.*)': (.*)\$/\\1${t}\\2${t}\\3${t}\\4${t}-${t}\\5${t}\\6${t}/p"
+    -e "s/^(.*):([0-9]+):([0-9]+)  ([a-z]+)  \"(.*)\": (.*)\$/\\1${t}\\2${t}\\3${t}\\4${t}-${t}\\5${t}\\6${t}/p"
 }
 
 # exit_of NAME CMD... runs a case, keeps stdout and stderr for the caller and records the exit code.
