@@ -10,9 +10,9 @@ Only the latest release and the main branch are supported.
 
 ## Supply chain
 
-The binaries are built in the private repository regexp-checker, which holds the Go source, pins the versions of Go, zig and PCRE2, verifies every source before use and scans the result. That repository opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`, and only after a human approves the release there on Thursday. Which sources it accepts and how it verifies them is described in the security policy of regexp-checker.
+The binaries are built in the private repository regexp-checker, which holds the Go source, pins the versions of Go, zig and PCRE2, verifies every source before use and scans the result. That repository opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`. Which sources it accepts and how it verifies them is described in the security policy of regexp-checker.
 
-This repository verifies what it receives. The job Binaries match their checksums checks every binary against `SHA256SUMS`, and the job User paths runs every binary on its own platform against the cases in `testdata/expected`. Nothing is published without the required checks and a tag, and a tag is created only after a human approves the release review on Thursday in the protected environment `release`. The release workflow then records build provenance as GitHub artifact attestations. A user can check a downloaded binary with `gh attestation verify BINARY --repo Gapps-Oy/brand-book` and against `SHA256SUMS`.
+This repository verifies what it receives. The job Binaries match their checksums checks every binary against `SHA256SUMS`. That shows that the binaries are intact within the pull request, and not who built them. The job User paths runs every binary on its own platform against the cases in `testdata/expected` and compares the findings, the fixed text and the exit code. Nothing is published without the required checks, a maintainer's approval of the pull request and a tag. A tag is created only after a human approves the release review in the environment `release` of this repository. The release workflow then records a GitHub artifact attestation for each binary. The attestation shows that a workflow of this repository published these bytes from the tagged commit. A user can check a downloaded binary with `gh attestation verify BINARY --repo Gapps-Oy/brand-book` and against `SHA256SUMS`.
 
 GitHub Actions are pinned by commit SHA, and Dependabot proposes updates to them as pull requests.
 
@@ -20,11 +20,11 @@ GitHub Actions are pinned by commit SHA, and Dependabot proposes updates to them
 
 Each decision has its reason. [The CI path](docs/paths/ci.md) describes the workflows.
 
-Release cadence. Upstream projects release on Tuesday in California time, the automation updates and tests on Wednesday at 03:00 UTC, and a human reads the results and approves publishing on Thursday in the environment `release`. Everything updates to the latest automatically, because a fix reaches a binary only through a rebuild, and nothing is published when it does not build or has an error, a vulnerability or a warning.
+Release cadence. Upstream projects release on Tuesday in California time, the automation updates and tests on Wednesday at 03:00 UTC, and a human reads the results on Thursday and approves publishing, first as the maintainer's approval of the hand-off pull request and then in the environment `release` here. Everything updates to the latest automatically, because a fix reaches a binary only through a rebuild, and nothing is published when it does not build or has an error, a vulnerability or a warning.
 
 Findings policy. Every scanner finding fails the check, warnings included. The one exception is an OSV or NVD entry whose affected functions are only `pcre2_*_16` or `pcre2_*_32`, which is not applicable because the build compiles `PCRE2_CODE_UNIT_WIDTH=8` only. Every other finding fails.
 
-Repository split. The Go source and CI live in the private repository regexp-checker, which builds, tests, scans and checks reproducibility and, after the Thursday approval, opens a pull request here with `gapps-brand/bin/*` and `SHA256SUMS`. This repository keeps attestation and release, because artifact attestations in private repositories need GitHub Enterprise Cloud and Gapps has GitHub Team.
+Repository split. The Go source and CI live in the private repository regexp-checker, which builds, tests and scans and, after its tests pass, opens a pull request here with `gapps-brand/bin/*` and `SHA256SUMS`. The only human approval is the pull request here and the environment `release` here, because GitHub Team refuses required reviewers on environments of private repositories. This repository keeps attestation and release, because artifact attestations in private repositories need GitHub Enterprise Cloud and Gapps has GitHub Team.
 
 Public logs. Logs, issues and deployment history here are public, so they hold no personal data, names, keys, secrets or infrastructure markings. The logs of regexp-checker are private.
 

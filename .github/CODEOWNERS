@@ -2,3 +2,5 @@
 # team @Gapps-Oy/brand-book-maintainers must exist in the organisation and have write access
 # to this repository.
 /.github/ @Gapps-Oy/brand-book-maintainers
+/gapps-brand/bin/ @Gapps-Oy/brand-book-maintainers
+/testdata/expected/ @Gapps-Oy/brand-book-maintainers

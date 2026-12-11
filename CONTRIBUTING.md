@@ -60,16 +60,17 @@ issue or in the pull request description.
 
 The source of the checker lives in the private repository regexp-checker, and its build and update
 rules are in that repository's own contribution guide. The binaries in `gapps-brand/bin` reach this
-repository only through the pull request that regexp-checker opens after its Thursday approval.
+repository only through the pull request that regexp-checker opens after its tests pass.
 Do not edit them by hand.
 
-`testdata/expected` is the specification of the checker's output with the Gapps vocabulary. Change it only with
+`testdata/expected` is the specification of the data model of the checker's output with the Gapps vocabulary, which is the fields of each finding, the fixed text and the exit code. Change it only with
 `testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update`, and judge from the pull
 request diff of `testdata/expected` whether each new, changed or lost finding is right.
 
 Dependabot opens the pull requests for the actions. A maintainer reviews the
 diff and approves it after the required checks pass, like any other change. A
-release is published only after a human approves the Thursday release review.
+release is published only after a human approves the Thursday release review in the
+environment `release` of this repository.
 
 These steps follow the
 [Gapps software development process](https://github.com/Gapps-Oy/license-templates/blob/main/DEVELOPMENT-PROCESS.md).
