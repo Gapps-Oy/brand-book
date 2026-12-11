@@ -59,7 +59,9 @@ issue or in the pull request description.
 
 The checker needs Go in the version of `go/versions.env` and, for the Linux
 and macOS binaries, zig in its version as the C compiler. `go/build.sh`
-builds all six binaries into `gapps-brand/bin` with `SHA256SUMS`. Commit
+builds all six binaries into `gapps-brand/bin` with `SHA256SUMS`. CI installs
+the pinned tools with `go/install-tools.sh`, which checks each download
+against its SHA-256. Commit
 the binaries it builds: CI rebuilds them and fails unless they are
 identical. A C compiler warning fails the build.
 
