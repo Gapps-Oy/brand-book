@@ -30,7 +30,7 @@ flowchart LR
 
 ## Data models
 
-The input is the person's text files and the two CSV files. The output is the `finding` list as text lines and the exit code. See [data models](data-models.md).
+The input is the person's text files and the two CSV files. The output is the `finding` list as text lines and the exit code.
 
 ## When it fails
 

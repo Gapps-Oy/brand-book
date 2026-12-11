@@ -49,39 +49,25 @@ issue or in the pull request description.
 
 1. Create a branch from `main`.
 2. Make the change and add automated tests for its acceptance criteria.
-   Run the tests with `gapps-brand/bin/check-<os>-<cpu> gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
+   Run the tests with `testdata/run.sh gapps-brand/bin/check-<os>-<cpu>`, and check the text with
+   `gapps-brand/bin/check-<os>-<cpu> gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
 3. Open a pull request that states what the change does and why, and that
    contains the specification or links to the issue that holds it.
 4. Another maintainer reviews it for purpose, correctness, readability and
    the rules in this guide. Authors cannot approve their own changes.
 
-## Building the checker
+## Changing the checker
 
-The checker needs Go in the version of `go/versions.env` and, for the Linux
-and macOS binaries, zig in its version as the C compiler. `go/build.sh`
-builds all six binaries into `gapps-brand/bin` with `SHA256SUMS`. CI installs
-the pinned tools with `go/install-tools.sh`, which checks each download
-against its SHA-256. Commit
-the binaries it builds: CI rebuilds them and fails unless they are
-identical, because a reproducible build lets anyone trace a binary to its source.
-A C compiler warning fails the build, so that a new warning is read and not missed.
+The source of the checker lives in the private repository regexp-checker, and its build and update
+rules are in that repository's own contribution guide. The binaries in `gapps-brand/bin` reach this
+repository only through the pull request that regexp-checker opens after its Thursday approval.
+Do not edit them by hand.
 
-`testdata/expected` is the specification of the checker's output. Change it only with
+`testdata/expected` is the specification of the checker's output with the Gapps vocabulary. Change it only with
 `testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update`, and judge from the pull
 request diff of `testdata/expected` whether each new, changed or lost finding is right.
 
-Test a change in `go/` with `go vet ./...` and `go test ./...`, the same
-two with `-tags regexp2` for the Windows engine, and
-`testdata/run.sh gapps-brand/bin/check-<os>-<cpu>` with and without
-`NO_JIT=1`. Building with `-tags regexp2` also gives a local binary with
-the Windows engine for `testdata/run.sh`.
-
-Never edit `go/pcre2` by hand. It is an unmodified copy of a PCRE2 release that
-holds only the files the checker compiles, and only `go/update-pcre2.sh` replaces
-it, from a signed PCRE2 release, so that a security update of PCRE2 is a copy. The workflow `update.yml` runs on
-Wednesday and opens a pull request from `auto/update` with new Go, zig and
-PCRE2 versions, and opens an issue when a step fails. Dependabot opens the pull
-requests for Go modules and actions on the same day. A maintainer reviews the
+Dependabot opens the pull requests for the actions. A maintainer reviews the
 diff and approves it after the required checks pass, like any other change. A
 release is published only after a human approves the Thursday release review.
 

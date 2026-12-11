@@ -1,5 +1,4 @@
 testdata/** -text
-go/pcre2/** -text linguist-vendored
 *.sh text eol=lf
 *.env text eol=lf
 gapps-brand/bin/** binary
