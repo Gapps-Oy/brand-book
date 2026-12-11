@@ -52,6 +52,8 @@ The hero uses a strong yellow photo background with a white pattern. Its exact v
 
 Inter is used for everything, in weights 400, 500, 600, 700 and 800. Headings are set in 800, body text in 400 and buttons in 600. Body text on the web page is large and airy, 25 px with a line height of 1.4.
 
+The font ships in `assets/fonts` under the SIL Open Font License 1.1. `styles/base.css` loads the WOFF2 files for web pages, and the TTF files can be installed for documents and slides. Keep `OFL.txt` next to the fonts when they are copied or shared.
+
 ## Imagery
 
 Images show real people at work, cropped close against a bold coloured background. Customer stories always carry the person's name and title.

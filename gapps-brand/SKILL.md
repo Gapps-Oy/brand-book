@@ -21,7 +21,7 @@ Use `--json` to read the result as data. Without files the checker reads stdin. 
 
 ## Building a web UI or layout
 
-Link `styles/base.css`, which imports `tokens.css`, and then `styles/components.css`. Use only the CSS variables in `tokens.css` and never hard-code a colour, font or size. Put `assets/logo.svg` on light backgrounds and `assets/logo-white.svg` on blue or dark ones, and follow the logo and image rules in `references/brand.md`.
+Link `styles/base.css`, which imports `tokens.css`, and then `styles/components.css`. Use only the CSS variables in `tokens.css` and never hard-code a colour, font or size. `base.css` loads the Inter font from `assets/fonts`, and for a document or slide outside the browser install `assets/fonts/InterVariable.ttf`. Put `assets/logo.svg` on light backgrounds and `assets/logo-white.svg` on blue or dark ones, and follow the logo and image rules in `references/brand.md`.
 
 ## Files
 
@@ -36,3 +36,4 @@ Link `styles/base.css`, which imports `tokens.css`, and then `styles/components.
 | `vocabulary/regex.csv` | pattern rules: `id,kuvio,viesti,vakavuus` |
 | `bin/` | vocabulary and regex checker built for each platform |
 | `assets/` | logo SVGs |
+| `assets/fonts/` | Inter font, with its license in `OFL.txt` |

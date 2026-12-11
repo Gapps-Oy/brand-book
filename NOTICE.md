@@ -7,4 +7,4 @@ under its own terms.
 
 | Component | Version | License | Copyright | License file, if copied |
 | :--- | :--- | :--- | :--- | :--- |
-| Inter font | loaded from Google Fonts | OFL-1.1 | Copyright (c) 2016 The Inter Project Authors | Declared in `gapps-brand/styles/base.css` |
+| Inter font | 4.1 | OFL-1.1 | Copyright (c) 2016 The Inter Project Authors | `gapps-brand/assets/fonts/OFL.txt` |
