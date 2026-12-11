@@ -1,0 +1,27 @@
+# Data models of the Go checker
+
+The Go checker in `go/main.go` reads two CSV files, turns their rows into rules, reads each file into prose lines and writes findings. Every user path in this folder uses these models.
+
+## Input
+
+`gapps-brand/vocabulary/sanasto.csv` has one row per term with the columns `termi`, `suositus`, `tyyppi` and `selitys`. The type is `oikea_muoto`, `kielletty` or `vältä` for a term to report, or `erisnimi` for a proper name that only feeds the Finnish heading rule.
+
+`gapps-brand/vocabulary/regex.csv` has one row per pattern rule with the columns `id`, `kuvio`, `viesti` and `vakavuus`. A pattern may hold the placeholders `{erisnimet}` and `{suomi}` and may name the reported part with the group `osuma`.
+
+The checked files are read as UTF-8 text. Line ends are normalised as Python does, and frontmatter, code blocks, table rows, inline code, link targets, URLs and comments are left out.
+
+## In memory
+
+`rule` is one row of either CSV. It keeps the identifier, message, suggestion and severity, whether it comes from the vocabulary, up to four compiled patterns, whether the pattern has an `osuma` group, whether it can run over a whole file, and an optional quick test that skips lines the pattern cannot match. The four patterns cover Python-faithful or native word classes and the Finnish or default heading variant, and each is compiled on first use by `lazyRe`.
+
+`vocabSet` holds all vocabulary rules as one combined pattern, plus the four-letter prefixes that a line must contain before the pattern is tried.
+
+`pline` is one prose line with its line number, its masked text, a lower-case copy for the prefilters and its length in code points.
+
+`rawFinding` is a finding with the index of its rule, so findings on the same column sort in rule order.
+
+## Output
+
+`finding` is one reported problem with the fields `file`, `line`, `column`, `severity`, `rule`, `match`, `message` and `suggestion`. Line and column start at 1, and the column counts code points. With `--json` the findings are written as one JSON array in the same order as the Python checker writes them. Without it each finding is one text line.
+
+The exit code is 0 when no finding has the severity `virhe`, 1 when at least one does and 2 when a file or a rule cannot be read.
