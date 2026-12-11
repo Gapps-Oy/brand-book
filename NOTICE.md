@@ -12,8 +12,8 @@ under its own terms.
 | regexp2, in the Windows binaries | 1.12.0 | MIT | Copyright (c) Doug Clark | `LICENSES/regexp2-LICENSE.txt` |
 | Go standard library and runtime, in every binary | 1.27.5 | BSD-3-Clause | Copyright 2009 The Go Authors | `LICENSES/go-LICENSE.txt` |
 | musl C library, linked statically into the Linux binaries by zig | from zig 0.17.1 | MIT | Copyright (c) 2005-2020 Rich Felker, et al. | `LICENSES/musl-COPYRIGHT.txt` |
-| zig compiler-rt, linked into the Linux and macOS binaries | 0.17.1 | MIT | Copyright (c) Zig contributors | `LICENSES/zig-LICENSE.txt` |
+| zig compiler-rt, linked into the Linux binaries | 0.17.1 | MIT | Copyright (c) Zig contributors | `LICENSES/zig-LICENSE.txt` |
 | Vale, prefilter and Aho-Corasick code adapted in `go/main.go` | 3.30.0 | MIT | Copyright (c) 2016 Joseph Kato | `go/LICENSE-vale.txt` |
-| Inter font | 4.1 | OFL-1.1 | Copyright (c) 2016 The Inter Project Authors | `gapps-brand/assets/fonts/OFL.txt` |
+| Inter font | 4.001 | OFL-1.1 | Copyright (c) 2016 The Inter Project Authors | `gapps-brand/assets/fonts/OFL.txt` |
 
 The versions of PCRE2, Go and zig follow `go/versions.env`, which the weekly update workflow rewrites.
