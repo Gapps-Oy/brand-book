@@ -18,7 +18,7 @@ Source of every value is gappsgroup.com/fi as read on 2026-12-11.
 python3 ~/.claude/skills/gapps-brand/scripts/check_text.py draft.md
 ```
 
-Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` replacements in place, or prints the fixed text when reading stdin. A line containing `check-text: ignore` is skipped.
+Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` replacements in place, or prints the fixed text when reading stdin. A line containing `check-text: ignore` is skipped, and so are frontmatter, code blocks, table rows, inline code, link targets, URLs and HTML comments.
 
 ## Building a web UI or layout
 
@@ -31,7 +31,7 @@ Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` repla
 
 | File | Content |
 |---|---|
-| `references/brand.md` | values, tone, logo, colours, typography, imagery |
+| `references/brand.md` | values, tone, titles, logo, colours, typography, imagery |
 | `references/writing.md` | writing rules with examples |
 | `styles/tokens.css` | design tokens as CSS variables |
 | `styles/base.css` | base element styles |

@@ -9,3 +9,11 @@ G Suite,Google Workspace,kielletty,vanha tuotenimi
 asiakkailleen,asiakkaille tai sinulle,vältä,puhuttele lukijaa sinä-muodossa
 maailmanluokan,konkreettinen näyttö,vältä,ei superlatiiveja ilman lähdettä
 ratkaisutoimittaja,teknologiakumppani,vältä,Gapps on kumppani eikä pelkkä toimittaja
+diagrammi,kaavio,oikea_muoto,suomeksi kaavio
+fixed-fee,Service Fee,oikea_muoto,palvelumaksun vakiotermi
+Functional Support Agent,Support Engineer,oikea_muoto,roolin nimi
+Functional Support,Operational Support,oikea_muoto,palvelun nimi
+Service Manager,Service Lead,oikea_muoto,tittelin nimi
+Event Window,Maintenance Window,oikea_muoto,ITIL 4 -termi
+DevOps Engineer (AppOps),AppOps Engineer,oikea_muoto,tittelin nimi
+Project Consultant,Project Engineer tai Project Architect,vältä,tittelin nimi

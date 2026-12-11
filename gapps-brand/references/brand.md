@@ -14,6 +14,22 @@
 - Concrete before abstract. Numbers, customer names and quotes carry the trust.
 - Speak to one reader as "sinä" and about Gapps as "me".
 
+## Titles
+
+Gapps titles are in English. Use the current title, never the old one.
+
+| Title | Not |
+|---|---|
+| Service Lead | Service Manager |
+| Support Engineer | Functional Support Agent |
+| AppOps Engineer | DevOps Engineer with AppOps in brackets |
+| Project Engineer or Project Architect | Project Consultant |
+| Major Incident Manager | |
+
+Write a full title as title, team and unit separated by commas: "Jaakko Korhonen, Service Lead, Secure Infrastructure & Platform, Essentials". In Finnish text the title follows the name after a comma in the same way.
+
+Service names follow the same rule: Operational Support, not Functional Support, Service Fee, not fixed-fee, and Maintenance Window, not Event Window. <!-- check-text: ignore -->
+
 ## Logo
 
 - `assets/logo.svg`: blue mark `#0421D5` and black wordmark "Gapps", 131×32.
