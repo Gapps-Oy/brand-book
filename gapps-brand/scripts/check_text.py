@@ -56,6 +56,20 @@ def load_rules():
     return rules
 
 
+def vocabulary_pattern(rules):
+    """One case-insensitive regex for all vocabulary terms, longest first.
+
+    Each term is a named group v<index>, so match.lastgroup tells which rule hit.
+    Scanning one alternation per line is far cheaper than one regex per term, and the
+    longest-first order keeps "Functional Support Agent" ahead of "Functional Support".
+    """
+    vocab = [r for r in rules if r["vocabulary"]]
+    if not vocab:
+        return None, []
+    body = "|".join(f"(?P<v{i}>{re.escape(r['id'])})" for i, r in enumerate(vocab))
+    return re.compile(r"(?<!\w)(?:" + body + ")", re.IGNORECASE), vocab
+
+
 def mask(line):
     """Blank out code, link targets, URLs and comments, keeping columns."""
     return MASK.sub(lambda m: "\x00" * len(m.group(0)), line)
@@ -87,26 +101,31 @@ def is_finnish(text):
     return end > 0 and bool(LANG_FI.search(text[:end]))
 
 
+def finding(name, lineno, rule, m):
+    # A rule may name the offending part as the group "osuma".
+    part = "osuma" if "osuma" in m.re.groupindex else 0
+    return {
+        "file": name, "line": lineno, "column": m.start(part) + 1,
+        "severity": rule["severity"], "rule": rule["id"],
+        "match": m.group(part), "message": rule["message"],
+        "suggestion": rule["suggestion"],
+    }
+
+
 def check(name, text, rules):
     findings = []
     key = "pattern_fi" if is_finnish(text) else "pattern"
+    vocab_re, vocab = vocabulary_pattern(rules)
+    patterns = [r for r in rules if not r["vocabulary"]]
     for lineno, line in prose_lines(text):
-        covered = []
-        for rule in rules:
+        if vocab_re:
+            for m in vocab_re.finditer(line):
+                rule = vocab[int(m.lastgroup[1:])]
+                if m.group(0) != rule["suggestion"]:
+                    findings.append(finding(name, lineno, rule, m))
+        for rule in patterns:
             for m in rule[key].finditer(line):
-                if m.group(0) == rule["suggestion"]:
-                    continue
-                if rule["vocabulary"]:
-                    if any(a <= m.start() and m.end() <= b for a, b in covered):
-                        continue
-                    covered.append(m.span())
-                findings.append({
-                    # A rule may name the offending part as the group "osuma".
-                    "file": name, "line": lineno, "column": (m.start("osuma") if "osuma" in m.re.groupindex else m.start()) + 1,
-                    "severity": rule["severity"], "rule": rule["id"],
-                    "match": m.group("osuma") if "osuma" in m.re.groupindex else m.group(0), "message": rule["message"],
-                    "suggestion": rule["suggestion"],
-                })
+                findings.append(finding(name, lineno, rule, m))
     return sorted(findings, key=lambda f: (f["line"], f["column"]))
 
 
