@@ -15,7 +15,7 @@ The skill uses the Go checker built with regexp2, running files in parallel.
 
 Decided on 11 December 2026 after the comparison below. It is the fastest variant that runs on Linux, macOS and Windows from one build machine without any library, at 73 ms on continuous-ops against Python's 389 ms. The PCRE2 variants are four times as fast again but need the PCRE2 C library on every platform. Python stays in the skill as the fallback and for `--fix` and stdin.
 
-Open when this is revisited: the Windows builds have not been run, and the PCRE2 variants could ship as statically linked binaries built per platform in CI.
+When this is revisited, note that the Windows builds have not been run and that the PCRE2 variants could ship as statically linked binaries built per platform in CI.
 
 ## Which technology is fastest
 
