@@ -14,15 +14,33 @@ The checked files are read as UTF-8 text. Line ends are normalised as Python doe
 
 The text can also come from stdin, under the file name `<stdin>`.
 
-Every pattern goes through one regex layer with two engines. The Linux and macOS binaries link PCRE2 and compile each pattern to machine code with its JIT. When the system refuses executable memory, as SELinux or a hardened runtime can, the pattern stays with the PCRE2 interpreter, which gives the same matches under the same limits. The Windows binaries use the pure Go engine regexp2, because Arbitrary Code Guard and endpoint protection products on Windows can block the memory a JIT needs. `testdata/expected` is the specification for both engines, and their output must be byte for byte the same.
+Every pattern goes through one regex layer with two engines, chosen at build time by the target platform.
+
+```mermaid
+flowchart TD
+    P[Pattern from regex.csv or sanasto.csv] --> W[Rewrite word and space classes to the Python definitions]
+    W --> T{Target platform}
+    T -- darwin or linux --> C[PCRE2 10.49 through cgo, compiled with the JIT]
+    T -- windows --> R[regexp2, pure Go]
+    C --> J{System allows executable memory?}
+    J -- yes --> M1[JIT machine code]
+    J -- no --> M2[PCRE2 interpreter, same matches and limits]
+    M1 --> L1[Match and depth limit of 20 million steps]
+    M2 --> L1
+    R --> L2[One second clock limit per search]
+    L1 --> X[Rule skipped on that line, named on stderr, exit code 2]
+    L2 --> X
+```
+
+The Linux and macOS binaries link PCRE2 and compile each pattern to machine code with its JIT. When the system refuses executable memory, as SELinux or a hardened runtime can, the pattern stays with the PCRE2 interpreter, which gives the same matches under the same limits. The Windows binaries use the pure Go engine regexp2, because Arbitrary Code Guard and endpoint protection products on Windows can block the memory a JIT needs. `testdata/expected` is the specification for both engines, and their output must be byte for byte the same.
 
 Two environment variables exist for tests. `NO_JIT=1` makes every pattern interpreter-only, as a refused JIT would, and Windows ignores it. `NO_PREFILTER=1` turns off every prefilter and the vocabulary gate, so that each line is tried.
 
-`rule` is one row of either CSV. It keeps the identifier, message, suggestion and severity, whether it comes from the vocabulary, up to four compiled patterns, whether the pattern has an `osuma` group, whether it can run over a whole file, an optional quick test that skips lines the pattern cannot match and, for an `oikea_muoto` row, the pattern that `--fix` replaces with the suggestion. The four patterns cover Python-faithful or native word classes and the Finnish or default heading variant, and each is compiled on first use by `lazyRe`.
+`rule` is one row of either CSV. It keeps the identifier, message, suggestion and severity, whether it comes from the vocabulary, two lazily compiled patterns for the default and the Finnish heading variant, whether the pattern has an `osuma` group, an optional quick test that skips lines the pattern cannot match and, for an `oikea_muoto` row, the pattern that `--fix` replaces with the suggestion. `lazyRe` compiles each pattern on first use.
 
-`vocabSet` holds all vocabulary rules as one combined pattern, plus the four-letter prefixes that a line must contain before the pattern is tried.
+`vocabSet` holds all vocabulary rules as one combined pattern, plus the lower-case prefixes of up to four letters that a line must contain before the pattern is tried.
 
-`pline` is one prose line with its line number, its masked text, a lower-case copy for the prefilters and its length in code points.
+`pline` is one prose line with its line number, its masked text, a lower-case copy for the prefilters, the text as code points and the text with each invalid byte as U+FFFD, which is the subject of every pattern.
 
 `rawFinding` is a finding with the index of its rule, so findings on the same column sort in rule order.
 
