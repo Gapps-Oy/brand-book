@@ -1,0 +1,10 @@
+<stdin>:5:17  huomio  'Yhdessä': suomenkielisessä otsikossa vain ensimmäinen kirjain on iso
+<stdin>:7:44  huomio  'maailmanluokan': ei superlatiiveja ilman lähdettä  → konkreettinen näyttö
+<stdin>:7:67  virhe  '  ': kaksi välilyöntiä peräkkäin
+<stdin>:8:11  virhe  'G Suite': vanha tuotenimi  → Google Workspace
+<stdin>:8:75  virhe  ' (vaiheittain)': ei sulkeita proosassa vaan oma lause tai pilkku
+<stdin>:9:20  virhe  ' - ': ei viivaa lauseiden välissä vaan piste tai pilkku
+<stdin>:9:36  virhe  '!!': vain yksi huutomerkki
+<stdin>:9:39  virhe  'Gapps oy': yhtiön nimi on Gapps Oy
+<stdin>:11:1  huomio  '- ': kirjoita kokonaisia lauseita listan sijaan
+<stdin>:12:1  huomio  '- ': kirjoita kokonaisia lauseita listan sijaan

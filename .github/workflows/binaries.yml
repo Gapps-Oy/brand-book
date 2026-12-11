@@ -17,11 +17,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check the repository's own Markdown with the Linux binary
         run: |
-          git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' > files.txt
+          git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' ':!:testdata' > files.txt
           xargs ./gapps-brand/bin/check-linux-amd64 < files.txt
 
-  run:
-    name: Run ${{ matrix.binary }}
+  paths:
+    name: User paths on ${{ matrix.binary }}
     strategy:
       fail-fast: false
       matrix:
@@ -41,56 +41,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build a file with every term the checker fixes
+      - name: Run one case per user path and compare with testdata/expected
         shell: bash
-        env:
-          PYTHONUTF8: "1"
-        run: |
-          python - <<'PY'
-          import csv
-          rows = [r for r in csv.DictReader(open("gapps-brand/vocabulary/sanasto.csv", encoding="utf-8")) if r["tyyppi"] == "oikea_muoto"]
-          lines = ["# Every term the checker fixes", ""]
-          for r in rows:
-              t = r["termi"]
-              lines.append(f"Text {t} and {t.upper()} and {t.lower()}, x{t} and {t}x and {r['suositus']}.")
-              lines.append(f"Code `{t}`, [link](https://x/{t}) and <!-- {t} --> but {t} stays.")
-          open("allfix.md", "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
-          PY
-      - name: Run the binary on every input
-        shell: bash
-        run: |
-          bin="./gapps-brand/bin/${{ matrix.binary }}"
-          mkdir out
-          git ls-files '*.md' > files.txt
-          xargs "$bin" --json < files.txt > out/repo.json || true
-          for f in allfix.md README.md; do
-            cp "$f" "out/$f"
-            (cd out && "../$bin" --fix --json "$f" > "$f.fix.json" || true)
-            "$bin" --fix < "$f" > "out/$f.stdin-fix" 2> "out/$f.stdin-fix.err" || true
-            "$bin" < "$f" > "out/$f.stdin" || true
-          done
-          for f in out/*; do tr -d '\r' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: out-${{ matrix.binary }}
-          path: out/
-
-  same-output:
-    name: Same output on every platform
-    needs: run
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-      - name: Compare every binary's output with the Linux x86 binary
-        run: |
-          ref=out-check-linux-amd64
-          ls "$ref"
-          for d in out-*; do
-            diff -r "$ref" "$d" && echo "$d same as $ref"
-          done
+        run: testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
 
   reproducible:
     name: Binaries match the source

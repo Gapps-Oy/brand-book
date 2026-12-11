@@ -8,14 +8,14 @@
 
 ## Steps
 
-The workflow starts one job per binary on a GitHub runner of the same platform: Windows x86 and ARM, Linux x86 and ARM, and macOS ARM and Intel. Each job runs its binary with `--json` on every Markdown file of the repository. It then builds a file that holds every `oikea_muoto` term in prose, code, links and comments and runs `--fix` on a file, `--fix` on stdin and a check on stdin, on that file and on the README. The outputs are uploaded, and a last job requires all six sets to be byte for byte the same once Windows line ends are turned into Unix ones.
+The workflow starts one job per binary on a GitHub runner of the same platform: Windows x86 and ARM, Linux x86 and ARM, and macOS ARM and Intel. Each job runs `testdata/run.sh` with its binary. The script runs one case per user path on `testdata/cases/draft.md`: findings as JSON, `--fix` on a file and on stdin, text output from a file and from stdin, a missing rules folder and a rule that times out. It compares stdout, stderr, the fixed file and the exit code of every case with `testdata/expected`, after turning Windows line ends into Unix ones, so a job fails both when a binary is wrong and when one platform differs from the others.
 
-Other jobs rebuild every binary and require the committed files and `SHA256SUMS` to match, scan the Go module with govulncheck and check the repository's own Markdown with the Linux binary.
+Other jobs rebuild every binary and require the committed files and `SHA256SUMS` to match, scan the Go module with govulncheck, run `go test` and check the repository's own Markdown with the Linux binary.
 
 ## Data models
 
-The input is the repository's Markdown files and the two CSV files. Every binary writes the `finding` array, the fixed text and the text output, and the comparison is on the whole bytes. See [data models](data-models.md).
+The input is the case files in `testdata/cases` and the two CSV files, or the rules in `testdata/rules-timeout` for the timeout case. Every binary writes the `finding` array, the fixed text and the text output, and the comparison is on the whole bytes. See [data models](data-models.md).
 
 ## When it fails
 
-A failing comparison names the binary whose output differs from the Linux x86 one. The cause is found by running both on the same file, and it is fixed in `go/main.go` before `go/build.sh` rebuilds the binaries. A change in what the checker finds is compared with the Python reference by `compare.py` in the benchmark repository before it is merged.
+A failing job prints the diff between `testdata/expected` and the binary's output. When the change is intended, for example a new rule or term, `testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update` writes the new expected output, and the diff of `testdata/expected` shows the change in the pull request. A change in what the checker finds is compared with the Python reference by `compare.py` in the benchmark repository before it is merged.
