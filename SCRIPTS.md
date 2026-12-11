@@ -7,6 +7,16 @@ gapps-brand/bin/check-darwin-arm64 draft.md
 python3 gapps-brand/scripts/check_text.py draft.md
 ```
 
+## Decision
+
+The skill uses the Go checker built with regexp2, running files in parallel.
+
+> eli tässä vaiheessa käytetään Go, regexp2, rinnakkain
+
+Decided on 11 December 2026 after the comparison below. It is the fastest variant that runs on Linux, macOS and Windows from one build machine without any library, at 73 ms on continuous-ops against Python's 389 ms. The PCRE2 variants are four times as fast again but need the PCRE2 C library on every platform. Python stays in the skill as the fallback and for `--fix` and stdin.
+
+Open when this is revisited: the Windows builds have not been run, and the PCRE2 variants could ship as statically linked binaries built per platform in CI.
+
 ## Which technology is fastest
 
 Fastest wins, so every variant could use any trick, parallel files included. Each one was ported from the Python checker and had to give exactly the same findings before it was timed. All 19 variants gave the same 4 760 findings on Gapps-Oy/continuous-ops at commit 1c3ffe1, which is 89 Markdown files and 1.1 MB.
