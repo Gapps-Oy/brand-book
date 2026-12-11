@@ -7,7 +7,7 @@ under its own terms.
 
 | Component | Version | License | Copyright | License file, if copied |
 | :--- | :--- | :--- | :--- | :--- |
-| PCRE2, compiled into the Linux and macOS binaries from `go/pcre2` | 10.49 | BSD-3-Clause | Copyright (c) 1997-2007 University of Cambridge, Copyright (c) 2007-2024 Philip Hazel | `go/pcre2/LICENCE.md` |
+| PCRE2, compiled into the Linux and macOS binaries from `go/pcre2` | 10.49 | BSD-3-Clause WITH PCRE2-exception | Copyright (c) 1997-2007 University of Cambridge, Copyright (c) 2007-2024 Philip Hazel, Copyright (c) 2010-2024 Zoltan Herczeg for the JIT support | `go/pcre2/LICENCE.md` |
 | sljit, the JIT compiler shipped with PCRE2 in `go/pcre2/deps/sljit` | with PCRE2 10.49 | BSD-2-Clause | Copyright Zoltan Herczeg | `go/pcre2/deps/sljit/LICENSE` |
 | regexp2, in the Windows binaries | 1.12.0 | MIT | Copyright (c) Doug Clark | `LICENSES/regexp2-LICENSE.txt` |
 | Go standard library and runtime, in every binary | 1.27.5 | BSD-3-Clause | Copyright 2009 The Go Authors | `LICENSES/go-LICENSE.txt` |
