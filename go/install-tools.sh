@@ -10,7 +10,7 @@ cd "$dir"
 curl -fsSLo go.tgz "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz"
 echo "$GO_SHA256  go.tgz" | sha256sum -c -
 curl -fsSLo zig.txz "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
-echo "$ZIG_SHA256  zig.txz" | sha256sum -c -
+echo "$ZIG_SHA256_LINUX_X86_64  zig.txz" | sha256sum -c -
 tar xzf go.tgz
 mkdir zig && tar xJf zig.txz -C zig --strip-components=1
 rm go.tgz zig.txz
