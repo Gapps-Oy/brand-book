@@ -1,53 +1,84 @@
 # Scripts
 
-The checker `gapps-brand/scripts/check_text.py` checks Markdown and plain text against the vocabulary and regex rules in `gapps-brand/vocabulary/`. It needs only Python 3 and its standard library.
+The checker reads Markdown and plain text and reports what breaks the vocabulary and regex rules in `gapps-brand/vocabulary/`. It ships with the skill in two forms that give the same findings. `gapps-brand/bin/` holds a Go build for Linux, macOS and Windows on x86 and ARM, which needs nothing installed. `gapps-brand/scripts/check_text.py` needs only Python 3 and is the one to use for `--fix` and stdin.
 
 ```bash
+gapps-brand/bin/check-darwin-arm64 draft.md
 python3 gapps-brand/scripts/check_text.py draft.md
 ```
 
-## Speed of Python, Go and Rust
+## Which technology is fastest
 
-The `benchmark/` folder holds a Go and a Rust port of the checker and the script that timed them. All three gave identical findings on the same files, compared as JSON, so the times below measure the same work.
+Fastest wins, so every variant could use any trick, parallel files included. Each one was ported from the Python checker and had to give exactly the same findings before it was timed. All 19 variants gave the same 4 760 findings on Gapps-Oy/continuous-ops at commit 1c3ffe1, which is 89 Markdown files and 1.1 MB.
 
-| Input | Findings | Python | Go | Rust |
-|---|---|---|---|---|
-| Brand book docs, 13 kB, 269 lines | 33 | 43.8 ms | 16.2 ms | 32.6 ms |
-| The same docs repeated to 1 MB, 19 906 lines | 2 442 | 598 ms | 868 ms | 854 ms |
-| Gapps-Oy/continuous-ops at 1c3ffe1, 89 Markdown files, 1.1 MB | 4 760 | 564 ms | 880 ms | 1 504 ms |
+The times are the median of 15 rounds on an Apple M1 with 8 cores, from process start to exit with `--json`. Every round ran each variant once in turn, so changes in machine load hit all variants alike. Other sessions kept the load average between 8 and 15 during the run.
 
-Each time is the median of 10 runs, measured from process start to exit with `--json` on an Apple M1, after one warm-up run. Python was 3.15.2, Go 1.27.4 with regexp2 1.12.0, and Rust 1.100.1 with fancy-regex 0.14.0.
+| Variant | Median | Ships with the skill |
+|---|---|---|
+| Go with PCRE2, parallel | 17.5 ms | no, needs the PCRE2 C library |
+| Rust with PCRE2, parallel | 20.4 ms | no, needs the PCRE2 C library |
+| Rust with PCRE2, one thread | 42.6 ms | no, needs the PCRE2 C library |
+| Go with PCRE2, one thread | 51.3 ms | no, needs the PCRE2 C library |
+| Rust with fancy-regex, parallel | 66.0 ms | yes, if built for each platform |
+| Go with regexp2, parallel | 73.4 ms | yes, in `gapps-brand/bin` |
+| Rust with fancy-regex, one thread | 127.9 ms | yes, if built for each platform |
+| Java, parallel | 150.4 ms | no, needs a Java runtime |
+| Go with regexp2, one thread | 238.3 ms | yes, in `gapps-brand/bin` |
+| Python, forked processes | 243.1 ms | no, fork does not exist on Windows |
+| Deno, one thread | 247.2 ms | no, needs Deno |
+| Node, one thread | 255.8 ms | no, needs Node |
+| Java, one thread | 285.5 ms | no, needs a Java runtime |
+| Python 3.15 without the GIL, threads | 306.0 ms | no, needs the free-threaded build |
+| Node, worker threads | 335.1 ms | no, needs Node |
+| Deno, worker threads | 345.3 ms | no, needs Deno |
+| Python | 388.6 ms | yes, in `gapps-brand/scripts` |
+| PyPy, forked processes | 740.6 ms | no, needs PyPy |
+| PyPy | 750.3 ms | no, needs PyPy |
 
-Python is the fastest on large inputs. The rules need lookbehind, lookahead and the backreference `\1`, which the standard regex engines of Go and Rust do not support. The ports therefore use regexp2 and fancy-regex, which run those patterns in their own backtracking engines, while Python's `re` runs them in C. Go and Rust win only on a single small document, where Python's start-up of about 30 ms dominates.
+The rules need lookbehind, lookahead and the backreference `\1`, and that decides the race. PCRE2 compiles every pattern to machine code with its JIT, so it handles these constructs fastest. The regex engines that Go and Rust ship cannot run them at all, so regexp2 and fancy-regex run them in slower backtracking engines of their own. Python's `re` runs them in C, which is why plain Python first beat both. Node, Deno and Java land between Go and Python, and the worker threads of Node and Deno cost more than they saved on 89 files. PyPy was slower than CPython, and the cause was not profiled.
 
-The checker stays in Python. A single document checks in about 40 ms, which nobody notices.
+Go with regexp2 ships with the skill because it is the fastest variant that runs on every platform from one build machine without any library. It is five times as fast as Python on this corpus.
+
+## How the speed was found
+
+The first ports were slower than Python: Go took 880 ms and Rust 1 504 ms against Python's 564 ms. Profiling showed three causes, and every variant now has the same fixes.
+
+The combined vocabulary regex was tested at every position of every line. A vocabulary term can only start where the first four letters of one appear, so the regex now runs only there. This alone cut Python's vocabulary time from 161 ms to 44 ms.
+
+Each rule ran once per line, 12 640 times per rule. A rule whose pattern has no `\s`, `[^` or `\W` cannot match across a line break, so it now runs once over each file.
+
+The Rust port compiled the vocabulary regex again for every file, which cost 640 ms on its own. Its leading lookbehind also kept it out of the fast regex crate, and a word boundary `\b` does the same job there.
+
+The Go, Rust, JavaScript and Java ports also skip a rule on a line that lacks a character the rule needs, such as `(s)` or `!!`. These checks are written for the exact pattern text, so a changed rule loses its check and simply runs on every line.
+
+Each language defines `\w` a little differently from Python, for example for `²` and `‿`. Every port rewrites `\w`, `\b` and their opposites to Python's definition, or uses its own faster definition only in files that contain no character where the two differ.
+
+## Shipping the faster variants
+
+The PCRE2 variants could ship if each platform got its own binary with PCRE2 linked in statically. That needs a build on each operating system or a cross-compiling C toolchain, for example a CI job per platform. The Rust fancy-regex variant needs the same per-platform build, but without C, so cross-compiling with `cargo` targets is enough.
+
+Java could ship as a jlink image or a GraalVM native image per platform, which would also remove the start-up time. Deno can compile the JavaScript checker into one executable per platform with `deno compile`, at tens of megabytes each. PyPy and free-threaded Python would have to be installed by each user.
 
 ## Test results
 
-The comparison covered six inputs. Five are test files that exercise every rule, nested and already correct vocabulary terms, code blocks, links, frontmatter and Finnish headings. The sixth is all Markdown in Gapps-Oy/continuous-ops. The Go port was also checked against CRLF line ends, U+2028 line breaks and characters where Python and .NET disagree on `\w`.
+| Input | Findings | All variants identical to Python |
+|---|---|---|
+| Brand book docs, 13 kB | 33 | yes |
+| The docs repeated to 1 MB | 2 442 | yes |
+| Finnish headings | 4 | yes |
+| Mixed rules | 9 | yes |
+| Vocabulary terms, nested and already correct | 27 | yes |
+| Edge cases: CRLF, U+2028, `²`, `‿`, uppercase heading words | 10 | yes |
+| Gapps-Oy/continuous-ops, 89 files | 4 760 | yes |
 
-| Input | Python | Go | Rust |
-|---|---|---|---|
-| Brand book docs | 33 | 33, identical | 33, identical |
-| 1 MB of repeated docs | 2 442 | 2 442, identical | 2 442, identical |
-| Finnish headings | 4 | 4, identical | 4, identical |
-| Mixed rules | 9 | 9, identical | 9, identical |
-| Vocabulary terms | 27 | 27, identical | 27, identical |
-| continuous-ops | 4 760 | 4 760, identical | 4 760, identical |
+The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds have not been run.
 
-Combining the 49 vocabulary terms into one regex, instead of one regex per term, cut Python's check time on 1 MB from 948 ms to 555 ms with identical findings.
+## Build and run the comparison
 
-## Run the comparison again
+The Go binaries for the skill are built with `benchmark/go/build.sh`, which needs only Go. The other variants are in `benchmark/`, one folder each.
 
-Build the ports, list the files to check and run the timing script from the folder the file paths are relative to.
+`benchmark/bench_rr.py` runs the round-robin timing. It takes a file list, the folder the list is relative to, the number of rounds and a variants file with one `label=command` per line. `benchmark/variants.example.txt` lists the commands used above. Replace its relative paths with absolute ones before running it from another folder.
 
 ```bash
-(cd benchmark/go && go build -o /tmp/check_go .)
-(cd benchmark/rust && cargo build --release && cp target/release/check_rust /tmp/check_rust)
-python3 benchmark/bench_cli.py files.txt DIR 10 \
-  "python=python3 gapps-brand/scripts/check_text.py" \
-  "go=/tmp/check_go --rules gapps-brand" \
-  "rust=/tmp/check_rust --rules gapps-brand"
+python3 benchmark/bench_rr.py files.txt DIR 15 variants.txt
 ```
-
-Use absolute paths for the checkers and for `--rules` when DIR is another folder.
