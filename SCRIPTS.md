@@ -138,6 +138,21 @@ The same run also timed the Go port with PCRE2 from the comparison above.
 
 Go with PCRE2 gave the same findings as JSON and is three to four times as fast on large inputs, but no faster on one draft. It fails most cases in `testdata/`, because it was built only for the timing comparison. It has no `--fix` and no stdin, needs `--rules`, quotes matches with double quotes, and a rule that hits the PCRE2 match limit stops the whole run with no findings. It also links the PCRE2 C library dynamically, so it cannot ship as one file per platform without a static build in CI.
 
+## Go with PCRE2 compiled in
+
+The PCRE2 10.49 C source, JIT included, was compiled into the simplified checker with cgo. Every feature stayed: `--fix`, stdin, the rules lookup, Python word classes and quoting, and the per-rule limit, which becomes a PCRE2 match and depth limit instead of a clock. It passes every case in `testdata/` and gave byte for byte the same output on continuous-ops. With `zig cc` it builds for all six platforms with no PCRE2 library needed at run time. Both Linux builds and the macOS Intel build gave the same output as the shipped checker; the Windows builds were not run.
+
+A pure Go PCRE2, translated from C by machine, was also tried. It has no JIT and no Windows build.
+
+| Variant | Findings | Draft | README | continuous-ops | 1 MB file |
+|---|---|---|---|---|---|
+| Shipped | 12, 4, 4 760, 2 442 | 4.4 ms | 4.4 ms | 71.8 ms | 123.1 ms |
+| Simplified | 12, 4, 4 760, 2 442 | 4.4 ms | 4.4 ms | 68.2 ms | 119.4 ms |
+| Simplified with PCRE2 and JIT | 12, 4, 4 760, 2 442 | 4.9 ms | 4.9 ms | 36.4 ms | 32.1 ms |
+| Pure Go PCRE2, no JIT | 12, 4, 4 760, 2 442 | 7.4 ms | 7.5 ms | 131.6 ms | 546.9 ms |
+
+The machine was under load from other work during this run, so large-input times are higher than in the tables above; the order held in every run. PCRE2 with JIT is two to four times as fast on large inputs and half a millisecond slower on one draft, because compiling the patterns to machine code takes time at start. Its binaries are 4.4 to 9.6 MB against about 3 MB now, and building them needs a C compiler for each platform.
+
 ## Build and run the comparison
 
 The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform with `testdata/run.sh`, which runs one case per user path and fails unless the findings, fixed text, stderr and exit code match `testdata/expected` byte for byte, line ends aside. `testdata/expected` is the specification of the checker. A change that finds more or less updates it with `testdata/run.sh BINARY --update`, and the reviewer of the pull request judges the change from its diff. Matching the Python checker is no longer required. It was the evidence that the port from Python broke nothing, and the expected output matched Python when it was first written.
