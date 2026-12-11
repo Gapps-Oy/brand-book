@@ -33,14 +33,23 @@ run missing-rules "$bin" --rules testdata/cases "$draft"
 rm "$out/missing-rules.stderr"
 # Failure: a rule takes too long on one line, the rest is still checked.
 run timeout "$bin" --rules testdata/rules-timeout testdata/cases/timeout.md
+# The PCRE2 interpreter, which also runs when the system refuses JIT memory, gives the same
+# findings as the JIT. Windows ignores NO_JIT. Compared with the llm-json expected output.
+NO_JIT=1 run nojit-json "$bin" --json "$draft"
 
 # Windows writes CRLF, as Python's text mode does; compare with LF.
 for f in "$out"/*.*; do tr -d '\r' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done
 rm -rf "$out/work"
+
+status=0
+for f in stdout stderr exit; do
+  diff "$out/llm-json.$f" "$out/nojit-json.$f" || status=1
+  rm "$out/nojit-json.$f"
+done
 
 if [ "$update" = "--update" ]; then
   rm -rf testdata/expected && cp -R "$out" testdata/expected
   echo "updated testdata/expected"
   exit 0
 fi
-diff -r testdata/expected "$out" && echo "all cases match testdata/expected"
+diff -r testdata/expected "$out" && [ "$status" = 0 ] && echo "all cases match testdata/expected"

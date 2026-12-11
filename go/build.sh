@@ -1,13 +1,29 @@
 #!/bin/sh
-# Build the checker for every platform into gapps-brand/bin. Needs only Go.
-set -e
+# Build the checker for every platform into gapps-brand/bin, with the Go and zig versions of
+# go/versions.env. Linux and macOS binaries link PCRE2 through cgo with zig cc as the C
+# compiler; Windows binaries are pure Go with regexp2. A C compiler warning fails the build.
+set -eu
 cd "$(dirname "$0")"
+. ./versions.env
+export GOTOOLCHAIN="go$GO_VERSION" GOFLAGS=-trimpath CGO_CFLAGS=-O2
+have=$(zig version)
+[ "$have" = "$ZIG_VERSION" ] || { echo "zig $have, versions.env wants $ZIG_VERSION" >&2; exit 1; }
 out=../gapps-brand/bin
 mkdir -p "$out"
-for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
-  os=${target%/*}; arch=${target#*/}; ext=""
-  [ "$os" = windows ] && ext=.exe
-  CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$out/check-$os-$arch$ext" .
+ld="-s -w -buildid="
+# macOS libraries come from zig's SDK stubs, which lack libresolv; Go's os package imports it
+# dynamically on darwin, so darwin/libresolv.tbd names the three symbols for the linker.
+tbd=$(pwd)/darwin
+cgo() { # goos goarch zig-target ldflags
+  CGO_ENABLED=1 GOOS=$1 GOARCH=$2 CC="zig cc -target $3" CGO_LDFLAGS="-L$tbd" \
+    go build -buildvcs=false -ldflags="$ld $4" -o "$out/check-$1-$2" .
+}
+cgo linux amd64 x86_64-linux-musl "-linkmode external -extldflags -static"
+cgo linux arm64 aarch64-linux-musl "-linkmode external -extldflags -static"
+cgo darwin amd64 x86_64-macos ""
+cgo darwin arm64 aarch64-macos ""
+for arch in amd64 arm64; do
+  CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -buildvcs=false -ldflags="$ld" -o "$out/check-windows-$arch.exe" .
 done
 # Checksums of every binary, so a copy can be checked against the build.
 cd "$out"

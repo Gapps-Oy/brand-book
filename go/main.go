@@ -16,11 +16,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/dlclark/regexp2"
 )
 
 const ignoreMarker = "check-text: ignore"
@@ -28,34 +25,29 @@ const finnishHeading = `(?=#+\s.*[äöåÄÖÅ])`
 
 var severityMap = map[string]string{"erisnimi": "", "kielletty": "virhe", "oikea_muoto": "virhe", "vältä": "huomio"}
 
-// matchTimeout bounds one search of one pattern over one line or file.
-const matchTimeout = time.Second
-
-var maskRe = regexp2.MustCompile("`[^`\\n]+`|\\]\\([^)\\n]*\\)|<?https?://[^\\s>)]+>?|<!--.*?-->", regexp2.None)
-var langFi = regexp2.MustCompile(`^lang:\s*fi\s*$`, regexp2.Multiline)
-var wordsRe = compile(`[\w&.]+`, regexp2.None)
+var maskRe = compile("`[^`\\n]+`|\\]\\([^)\\n]*\\)|<?https?://[^\\s>)]+>?|<!--.*?-->", optNone)
+var langFi = compile(`^lang:\s*fi\s*$`, optMultiline)
+var wordsRe = compile(`[\w&.]+`, optNone)
 
 // lazyRe compiles a pattern on first use. Safe for concurrent callers.
 type lazyRe struct {
 	once sync.Once
 	src  string
-	opts regexp2.RegexOptions
-	py   bool
-	re   *regexp2.Regexp
+	opts rxOpts
+	re   *rx
 }
 
-func (l *lazyRe) get() *regexp2.Regexp {
-	l.once.Do(func() { l.re = compileV(l.src, l.opts, l.py) })
+func (l *lazyRe) get() *rx {
+	l.once.Do(func() { l.re = compile(l.src, l.opts) })
 	return l.re
 }
 
 type rule struct {
 	id, message, suggestion, severity string
 	vocabulary                        bool
-	// pat[py][fi]: py selects Python-faithful word classes, fi the Finnish heading variant.
-	pat      [2][2]*lazyRe
+	// pat[fi]: fi selects the Finnish heading variant.
+	pat      [2]*lazyRe
 	hasOsuma bool
-	lineSafe bool
 	pre      func(*pline) bool
 	// fix replaces the term with the suggestion; only oikea_muoto rules have one.
 	fix *lazyRe
@@ -72,14 +64,14 @@ type finding struct {
 	Suggestion string  `json:"suggestion"`
 }
 
-// timedOut records that some rule hit matchTimeout; the run then ends with exit code 2.
+// timedOut records that some rule hit the engine's limit; the run then ends with exit code 2.
 var timedOut atomic.Bool
 
 // timeoutMsg records a timeout and returns the stderr line telling which rule stopped on which
 // line; callers print these in file and rule order after the run so stderr is deterministic.
 func timeoutMsg(name, id string, no int) string {
 	timedOut.Store(true)
-	return fmt.Sprintf("%s:%d: rule %s took longer than %v and was skipped on this line\n", name, no, id, matchTimeout)
+	return fmt.Sprintf("%s:%d: rule %s was too slow and was skipped on this line\n", name, no, id)
 }
 
 func die(err error) {
@@ -112,101 +104,8 @@ func readCSV(path string) []map[string]string {
 	return rows
 }
 
-// Python's \w is alphanumeric (L, Nd, Nl, No) plus underscore, unlike .NET's \w, which adds
-// Mn and Pc and drops No. Rewrite \w, \W, \b and \B so they follow Python.
-const pyWord = `\p{L}\p{Nd}\p{Nl}\p{No}_`
-
-func pyWordClasses(p string) string {
-	var b strings.Builder
-	inClass := false
-	for i := 0; i < len(p); i++ {
-		c := p[i]
-		if c == '\\' && i+1 < len(p) {
-			n := p[i+1]
-			i++
-			switch {
-			case n == 'w' && inClass:
-				b.WriteString(pyWord)
-			case n == 'w':
-				b.WriteString("[" + pyWord + "]")
-			case n == 'W' && !inClass:
-				b.WriteString("[^" + pyWord + "]")
-			case n == 'b' && !inClass:
-				b.WriteString("(?:(?<=[" + pyWord + "])(?![" + pyWord + "])|(?<![" + pyWord + "])(?=[" + pyWord + "]))")
-			case n == 'B' && !inClass:
-				b.WriteString("(?:(?<=[" + pyWord + "])(?=[" + pyWord + "])|(?<![" + pyWord + "])(?![" + pyWord + "]))")
-			default:
-				b.WriteByte('\\')
-				b.WriteByte(n)
-			}
-			continue
-		}
-		if c == '[' && !inClass {
-			inClass = true
-		} else if c == ']' && inClass {
-			inClass = false
-		}
-		b.WriteByte(c)
-	}
-	return b.String()
-}
-
-// pySpaceClasses makes \s and \S follow Python, whose whitespace also covers the
-// separators \x1c to \x1f that .NET \s leaves out.
-func pySpaceClasses(p string) string {
-	var b strings.Builder
-	inClass := false
-	for i := 0; i < len(p); i++ {
-		c := p[i]
-		if c == '\\' && i+1 < len(p) {
-			n := p[i+1]
-			i++
-			switch {
-			case n == 's' && inClass:
-				b.WriteString(`\s\x1c-\x1f`)
-			case n == 's':
-				b.WriteString(`[\s\x1c-\x1f]`)
-			case n == 'S' && !inClass:
-				b.WriteString(`[^\s\x1c-\x1f]`)
-			default:
-				b.WriteByte('\\')
-				b.WriteByte(n)
-			}
-			continue
-		}
-		if c == '[' && !inClass {
-			inClass = true
-		} else if c == ']' && inClass {
-			inClass = false
-		}
-		b.WriteByte(c)
-	}
-	return b.String()
-}
-
-func compile(p string, opts regexp2.RegexOptions) *regexp2.Regexp {
-	return compileV(p, opts, true)
-}
-
-// compileV compiles with Python-faithful word classes when py is set, and with the native
-// (faster) .NET word classes otherwise.
-func compileV(p string, opts regexp2.RegexOptions, py bool) *regexp2.Regexp {
-	p = strings.ReplaceAll(p, "(?P<", "(?<")
-	p = pySpaceClasses(p)
-	if py {
-		p = pyWordClasses(p)
-	}
-	re, err := regexp2.Compile(p, opts)
-	if err != nil {
-		die(fmt.Errorf("pattern %q: %v", p, err))
-	}
-	// A backtracking pattern can run for minutes on a crafted line; stop it instead.
-	re.MatchTimeout = matchTimeout
-	return re
-}
-
-func newLazy(src string, opts regexp2.RegexOptions, py bool) *lazyRe {
-	return &lazyRe{src: src, opts: opts, py: py}
+func newLazy(src string, opts rxOpts) *lazyRe {
+	return &lazyRe{src: src, opts: opts}
 }
 
 func containsAny(s string, subs ...string) bool {
@@ -305,7 +204,7 @@ var prefilters = map[string]func(*pline) bool{
 
 // noPrefilter turns off every prefilter and the vocabulary gate so that each line is tried.
 // It exists for differential testing.
-var noPrefilter = os.Getenv("GAPPS_NO_PREFILTER") == "1"
+var noPrefilter = os.Getenv("NO_PREFILTER") == "1"
 
 // The literal derivation and the Aho-Corasick scanner below are adapted from Vale v3.30.0,
 // internal/regex/prefilter.go and scan.go, Copyright (c) 2016 Joseph Kato, MIT License, see LICENSE-vale.txt.
@@ -682,14 +581,9 @@ func derivedPrefilter(kuvio string) func(*pline) bool {
 // ruleSem bounds the rule goroutines of all files to GOMAXPROCS, as Vale's semaphore does.
 var ruleSem = make(chan struct{}, runtime.GOMAXPROCS(0))
 
-// crossesNewline reports whether a pattern may match a line break and so cannot run on joined lines.
-func crossesNewline(kuvio string) bool {
-	return containsAny(kuvio, `\s`, `\S`, `\W`, `\D`, `[^`, `\n`, `\r`, `\v`, `\f`, `(?s`, `\p{`, `\P{`)
-}
-
 type vocabSet struct {
 	rules    []*rule
-	pat      [2]*lazyRe
+	pat      *lazyRe
 	prefixes []string
 	gate     *scanner
 }
@@ -698,14 +592,11 @@ func loadRules(root string) ([]rule, *vocabSet) {
 	var rules []rule
 	names := map[string]bool{}
 	for _, row := range readCSV(filepath.Join(root, "vocabulary", "sanasto.csv")) {
-		m, _ := wordsRe.FindStringMatch(row["suositus"])
-		for m != nil {
-			w := m.String()
+		for _, w := range wordsRe.all(row["suositus"]) {
 			r, _ := utf8.DecodeRuneInString(w)
 			if unicode.IsUpper(r) {
 				names[w] = true
 			}
-			m, _ = wordsRe.FindNextMatch(m)
 		}
 		if row["tyyppi"] == "erisnimi" {
 			continue
@@ -713,7 +604,7 @@ func loadRules(root string) ([]rule, *vocabSet) {
 		r := rule{id: row["termi"], vocabulary: true,
 			message: row["selitys"], suggestion: row["suositus"], severity: severityMap[row["tyyppi"]]}
 		if row["tyyppi"] == "oikea_muoto" {
-			r.fix = newLazy(`(?<!\w)`+regexp2.Escape(row["termi"]), regexp2.IgnoreCase, true)
+			r.fix = newLazy(`(?<!\w)`+escape(row["termi"]), optIgnore)
 		}
 		rules = append(rules, r)
 	}
@@ -729,22 +620,19 @@ func loadRules(root string) ([]rule, *vocabSet) {
 		return nl[i] < nl[j]
 	})
 	for i, n := range nl {
-		nl[i] = regexp2.Escape(n)
+		nl[i] = escape(n)
 	}
 	alternation := strings.Join(nl, "|")
 	for _, row := range readCSV(filepath.Join(root, "vocabulary", "regex.csv")) {
 		raw := row["kuvio"]
 		kuvio := strings.ReplaceAll(raw, "{erisnimet}", alternation)
 		r := rule{id: row["id"], message: row["viesti"], severity: row["vakavuus"],
-			hasOsuma: strings.Contains(kuvio, "(?P<osuma>"), pre: prefilters[raw],
-			lineSafe: !crossesNewline(kuvio) && !strings.Contains(kuvio, "{suomi}")}
+			hasOsuma: strings.Contains(kuvio, "(?P<osuma>"), pre: prefilters[raw]}
 		if r.pre == nil {
 			r.pre = derivedPrefilter(strings.ReplaceAll(kuvio, "{suomi}", ""))
 		}
-		for py := 0; py < 2; py++ {
-			r.pat[py][0] = newLazy(strings.ReplaceAll(kuvio, "{suomi}", finnishHeading), regexp2.Multiline, py == 1)
-			r.pat[py][1] = newLazy(strings.ReplaceAll(kuvio, "{suomi}", ""), regexp2.Multiline, py == 1)
-		}
+		r.pat[0] = newLazy(strings.ReplaceAll(kuvio, "{suomi}", finnishHeading), optMultiline)
+		r.pat[1] = newLazy(strings.ReplaceAll(kuvio, "{suomi}", ""), optMultiline)
 		rules = append(rules, r)
 	}
 	key := func(r rule) int {
@@ -757,19 +645,14 @@ func loadRules(root string) ([]rule, *vocabSet) {
 
 	vs := &vocabSet{}
 	var parts []string
-	startsWord := true
 	seen := map[string]bool{}
 	for i := range rules {
 		if !rules[i].vocabulary {
 			continue
 		}
 		r := &rules[i]
-		parts = append(parts, fmt.Sprintf("(?<v%d>%s)", len(vs.rules), regexp2.Escape(r.id)))
+		parts = append(parts, fmt.Sprintf("(?<v%d>%s)", len(vs.rules), escape(r.id)))
 		vs.rules = append(vs.rules, r)
-		f, _ := utf8.DecodeRuneInString(r.id)
-		if !(unicode.IsLetter(f) || unicode.IsDigit(f)) {
-			startsWord = false
-		}
 		rs := []rune(strings.ToLower(r.id))
 		if len(rs) > 4 {
 			rs = rs[:4]
@@ -782,13 +665,7 @@ func loadRules(root string) ([]rule, *vocabSet) {
 	vs.gate = newScanner(vs.prefixes)
 	if len(parts) > 0 {
 		body := "(?:" + strings.Join(parts, "|") + ")"
-		// Every term starts with a word character, so a word boundary equals not preceded by one.
-		start := `(?<!\w)`
-		if startsWord {
-			start = `\b`
-		}
-		vs.pat[0] = newLazy(start+body, regexp2.IgnoreCase, false)
-		vs.pat[1] = newLazy(`(?<!\w)`+body, regexp2.IgnoreCase, true)
+		vs.pat = newLazy(`(?<!\w)`+body, optIgnore)
 	}
 	return rules, vs
 }
@@ -818,13 +695,25 @@ func mask(line string) string {
 	if !strings.ContainsAny(line, "`<") && !strings.Contains(line, "](") && !strings.Contains(line, "http") {
 		return line
 	}
-	out, err := maskRe.ReplaceFunc(line, func(m regexp2.Match) string {
-		return strings.Repeat("\x00", m.Length)
-	}, -1, -1)
+	s := subjOf(line)
+	w := getWorker()
+	defer putWorker(w)
+	var b strings.Builder
+	last := 0
+	err := w.each(maskRe, s, func(m *match) bool {
+		b.WriteString(string(s.rs[last:m.g[0]]))
+		b.WriteString(strings.Repeat("\x00", m.g[1]-m.g[0]))
+		last = m.g[1]
+		return true
+	})
 	if err != nil {
 		die(err)
 	}
-	return out
+	if b.Len() == 0 && last == 0 {
+		return line
+	}
+	b.WriteString(string(s.rs[last:]))
+	return b.String()
 }
 
 type pline struct {
@@ -833,28 +722,14 @@ type pline struct {
 	lower string
 	// rs holds text as runes, converted once for every rule.
 	rs []rune
+	// u is text with each invalid byte as U+FFFD, the subject of every pattern.
+	u string
 }
 
-// exotic reports a rune whose Python \w status differs from .NET's: Mn, Pc other than "_", Nl, No.
-func exotic(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] >= 0x80 {
-			for _, r := range s[i:] {
-				if r >= 0x80 && unicode.In(r, unicode.Mn, unicode.Pc, unicode.Nl, unicode.No) {
-					return true
-				}
-			}
-			return false
-		}
-	}
-	return false
-}
-
-func proseLines(text string) ([]pline, bool) {
+func proseLines(text string) []pline {
 	lines := splitLines(text)
 	var out []pline
 	inCode := false
-	ex := false
 	inFront := len(lines) > 0 && strings.TrimFunc(lines[0], pySpace) == "---"
 	for i, line := range lines {
 		no := i + 1
@@ -873,19 +748,16 @@ func proseLines(text string) ([]pline, bool) {
 			continue
 		}
 		m := mask(line)
-		if !ex && exotic(m) {
-			ex = true
-		}
-		out = append(out, pline{no: no, text: m, lower: strings.ToLower(m), rs: []rune(m)})
+		out = append(out, pline{no: no, text: m, lower: strings.ToLower(m), rs: []rune(m), u: valid(m)})
 	}
-	return out, ex
+	return out
 }
 
 // fix applies the oikea_muoto replacements in prose only, as the Python reference does.
 func fix(name, text string, rules []rule) (string, []string) {
 	var msgs []string
 	lines := strings.Split(text, "\n")
-	pls, _ := proseLines(text)
+	pls := proseLines(text)
 	for _, pl := range pls {
 		if pl.no > len(lines) {
 			die(fmt.Errorf("line %d has a line break that --fix cannot keep", pl.no))
@@ -899,13 +771,14 @@ func fix(name, text string, rules []rule) (string, []string) {
 			}
 			re := r.fix.get()
 			var ms [][2]int
-			m, err := re.FindStringMatch(masked)
-			for err == nil && m != nil {
-				if m.String() != r.suggestion {
-					ms = append(ms, [2]int{m.Index, m.Index + m.Length})
+			w := getWorker()
+			err := w.each(re, subjOf(masked), func(m *match) bool {
+				if m.str() != r.suggestion {
+					ms = append(ms, [2]int{m.g[0], m.g[1]})
 				}
-				m, err = re.FindNextMatch(m)
-			}
+				return true
+			})
+			putWorker(w)
 			if err != nil {
 				msgs = append(msgs, timeoutMsg(name, r.id, pl.no))
 				continue
@@ -976,7 +849,7 @@ func isFinnish(text string) bool {
 		return false
 	}
 	end := i + 3
-	ok, _ := langFi.MatchString(text[:end])
+	ok := langFi.matchString(text[:end])
 	return end > 0 && ok
 }
 
@@ -985,88 +858,42 @@ type rawFinding struct {
 	order int
 }
 
-// makeFinding builds a finding. col0 is the rune offset of the line start in the matched text.
-func makeFinding(name string, lineno int, r *rule, m *regexp2.Match, col0 int) finding {
+// makeFinding builds a finding.
+func makeFinding(name string, lineno int, r *rule, m *match, osuma int) finding {
 	f := finding{File: name, Line: lineno, Severity: r.severity, Rule: r.id, Message: r.message, Suggestion: r.suggestion}
 	if r.hasOsuma {
-		g := m.GroupByName("osuma")
-		if g == nil || len(g.Captures) == 0 {
+		at, s, ok := m.groupStr(osuma)
+		if !ok {
 			f.Column = 0
 			return f
 		}
-		c := g.Captures[len(g.Captures)-1]
-		f.Column = c.Index - col0 + 1
-		s := c.String()
+		f.Column = at + 1
 		f.Match = &s
 		return f
 	}
-	f.Column = m.Index - col0 + 1
-	s := m.String()
+	f.Column = m.start() + 1
+	s := m.str()
 	f.Match = &s
 	return f
 }
 
-// scan runs re over the candidate lines, joined with newlines when joined is set (the pattern
-// cannot cross a line break) and one by one otherwise, and calls emit with the line index.
-// On a timeout it calls timeout with the line number and goes on; a timeout on joined lines
-// discards their matches and searches the lines one by one to find the line.
-func scan(re *regexp2.Regexp, lines []pline, cands []int, joined bool, emit func(li int, m *regexp2.Match, col0 int), timeout func(no int)) {
-	if len(cands) == 0 {
-		return
-	}
-	if !joined {
-		for _, li := range cands {
-			m, err := re.FindRunesMatch(lines[li].rs)
-			for err == nil && m != nil {
-				emit(li, m, 0)
-				m, err = re.FindNextMatch(m)
-			}
-			if err != nil {
-				timeout(lines[li].no)
-			}
-		}
-		return
-	}
-	n := len(cands) - 1
+// scan runs re over the candidate lines one by one and calls emit with the line index.
+// On a timeout it calls timeout with the line number and goes on.
+func scan(re *rx, lines []pline, cands []int, emit func(li int, m *match), timeout func(no int)) {
+	w := getWorker()
+	defer putWorker(w)
 	for _, li := range cands {
-		n += len(lines[li].rs)
-	}
-	buf := make([]rune, 0, n)
-	starts := make([]int, len(cands))
-	for i, li := range cands {
-		if i > 0 {
-			buf = append(buf, '\n')
+		pl := &lines[li]
+		err := w.each(re, newSubj(pl.rs, pl.u, pl.lower), func(m *match) bool { emit(li, m); return true })
+		if err != nil {
+			timeout(lines[li].no)
 		}
-		starts[i] = len(buf)
-		buf = append(buf, lines[li].rs...)
-	}
-	type hit struct {
-		k int
-		m *regexp2.Match
-	}
-	var hits []hit
-	m, err := re.FindRunesMatch(buf)
-	for err == nil && m != nil {
-		k := sort.Search(len(starts), func(i int) bool { return starts[i] > m.Index }) - 1
-		hits = append(hits, hit{k, m})
-		m, err = re.FindNextMatch(m)
-	}
-	if err != nil {
-		scan(re, lines, cands, false, emit, timeout)
-		return
-	}
-	for _, h := range hits {
-		emit(cands[h.k], h.m, starts[h.k])
 	}
 }
 
 // check returns the findings of one file and the timeout messages of its rules in rule order.
 func check(name, text string, rules []rule, vs *vocabSet) ([]finding, []string) {
-	lines, ex := proseLines(text)
-	py := 0
-	if ex {
-		py = 1
-	}
+	lines := proseLines(text)
 	fi := 0
 	if isFinnish(text) {
 		fi = 1
@@ -1082,7 +909,7 @@ func check(name, text string, rules []rule, vs *vocabSet) ([]finding, []string) 
 	for i := range all {
 		all[i] = i
 	}
-	if vs.pat[0] != nil {
+	if vs.pat != nil {
 		tasks = append(tasks, func() part {
 			var p part
 			cands := all
@@ -1094,13 +921,12 @@ func check(name, text string, rules []rule, vs *vocabSet) ([]finding, []string) 
 					}
 				}
 			}
-			scan(vs.pat[py].get(), lines, cands, true, func(li int, m *regexp2.Match, col0 int) {
-				gs := m.Groups()
-				for gi := 1; gi < len(gs); gi++ {
-					if len(gs[gi].Captures) > 0 {
+			scan(vs.pat.get(), lines, cands, func(li int, m *match) {
+				for gi := 1; 2*gi < len(m.g); gi++ {
+					if m.g[2*gi] >= 0 {
 						r := vs.rules[gi-1]
-						if m.String() != r.suggestion {
-							p.raw = append(p.raw, rawFinding{makeFinding(name, lines[li].no, r, m, col0), -1})
+						if m.str() != r.suggestion {
+							p.raw = append(p.raw, rawFinding{makeFinding(name, lines[li].no, r, m, -1), -1})
 						}
 						break
 					}
@@ -1128,8 +954,13 @@ func check(name, text string, rules []rule, vs *vocabSet) ([]finding, []string) 
 					}
 				}
 			}
-			scan(r.pat[py][fi].get(), lines, cands, r.lineSafe, func(li int, m *regexp2.Match, col0 int) {
-				p.raw = append(p.raw, rawFinding{makeFinding(name, lines[li].no, r, m, col0), o})
+			re := r.pat[fi].get()
+			osuma := -1
+			if r.hasOsuma {
+				osuma = re.group("osuma")
+			}
+			scan(re, lines, cands, func(li int, m *match) {
+				p.raw = append(p.raw, rawFinding{makeFinding(name, lines[li].no, r, m, osuma), o})
 			}, func(no int) { p.msgs = append(p.msgs, timeoutMsg(name, r.id, no)) })
 			return p
 		})
@@ -1170,8 +1001,6 @@ func check(name, text string, rules []rule, vs *vocabSet) ([]finding, []string) 
 }
 
 func main() {
-	maskRe.MatchTimeout = matchTimeout
-	langFi.MatchTimeout = matchTimeout
 	args := os.Args[1:]
 	root := ""
 	asJSON := false
@@ -1301,4 +1130,12 @@ func main() {
 		exit = 2
 	}
 	os.Exit(exit)
+}
+
+// valid returns s with each invalid byte as U+FFFD, as []rune does.
+func valid(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	return string([]rune(s))
 }
