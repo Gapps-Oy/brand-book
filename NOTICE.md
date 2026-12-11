@@ -16,4 +16,4 @@ under its own terms.
 | Vale, prefilter and Aho-Corasick code adapted in the checker source | 3.30.0 | MIT | Copyright (c) 2016 Joseph Kato | [LICENSES/vale-LICENSE.txt](LICENSES/vale-LICENSE.txt) |
 | Inter font | 4.001 | OFL-1.1 | Copyright (c) 2016 The Inter Project Authors | `gapps-brand/assets/fonts/OFL.txt` |
 
-The checker source lives in the private repository regexp-checker, which pins the versions of PCRE2, Go and zig.
+The checker source is in [go/](go/), a mirror that the private repository regexp-checker hands over together with the binaries. It carries PCRE2 and sljit under `go/pcre2`, which keep their licence files there, and the Vale licence in `go/LICENSE-vale.txt`. The texts are also copied to [LICENSES](LICENSES). The versions of PCRE2, Go and zig are pinned in `go/versions.env`. Changes to `go/` are made in regexp-checker and handed over, never edited here. The Go modules in `go/go.mod` other than regexp2 are tools of the build and are not linked into the binaries.
