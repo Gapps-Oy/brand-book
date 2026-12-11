@@ -1,9 +1,9 @@
 name: Release review
 
-# The Thursday release review. A push to main that changes the binaries or go/ starts a draft
+# The Thursday release review. A push to main that changes the binaries starts a draft
 # release note, held in a draft GitHub release, that links the green check runs of the commit. A tag is created only after a
 # human approves the job Approve and tag in the environment release, whose required reviewers
-# are set in the repository settings. The tag starts release.yml, which rebuilds, tests,
+# are set in the repository settings. The tag starts release.yml, which verifies, tests,
 # attests and publishes. Nothing is published without that approval.
 
 on:
@@ -11,7 +11,6 @@ on:
     branches: [main]
     paths:
       - gapps-brand/bin/**
-      - go/**
   workflow_dispatch:
 
 permissions:
@@ -61,14 +60,10 @@ jobs:
               exit 0
             fi
             range="$last..$GITHUB_SHA"
-            # Patch when every commit since the last tag came from update.yml, by its title or
-            # by the label automated-update on its pull request, minor otherwise.
+            # Patch when every commit since the last tag came from the hand-off pull request of
+            # regexp-checker, which carries the label automated-update, minor otherwise.
             bump="patch"
             for c in $(git rev-list "$range"); do
-              subject=$(git log -n 1 --format=%s "$c")
-              case $subject in
-                "Update to Go "*) continue ;;
-              esac
               labels=$(gh api "repos/$REPO/commits/$c/pulls" -q '.[].labels[].name')
               if grep -qx automated-update <<< "$labels"; then
                 continue
