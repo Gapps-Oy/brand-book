@@ -79,16 +79,15 @@ Java could ship as a jlink image or a GraalVM native image per platform, which w
 | Mixed rules | 9 | yes |
 | Vocabulary terms, nested and already correct | 27 | yes |
 | Edge cases: CRLF, U+2028, `²`, `‿`, uppercase heading words | 10 | yes |
+| Edge cases: `\x85`, `\x1f`, NBSP, BOM, combining marks, `ſ` and Kelvin case folding, Finnish frontmatter, empty files, six files | 52 | all but Rust with fancy-regex |
 | Gapps-Oy/continuous-ops, 89 files | 4 760 | yes |
+
+The six extra edge files came last and showed two differences. Python counts the separator `\x1f` as whitespace, so `\S` does not match it, while regexp2 and fancy-regex treat it as an ordinary character and reported a double space that Python does not. The shipped Go checker now rewrites `\s` and `\S` to Python's whitespace and gives the same findings on all seven inputs. The Rust fancy-regex variant was left as it is, because it is not used.
 
 The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds have not been run.
 
 ## Build and run the comparison
 
-The Go binaries for the skill are built with `benchmark/go/build.sh`, which needs only Go. The other variants are in `benchmark/`, one folder each.
+The Go binaries for the skill are built with `go/build.sh`, which needs only Go. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on every Markdown file of this repository and fails if its findings differ from the Python checker.
 
-`benchmark/bench_rr.py` runs the round-robin timing. It takes a file list, the folder the list is relative to, the number of rounds and a variants file with one `label=command` per line. `benchmark/variants.example.txt` lists the commands used above. Replace its relative paths with absolute ones before running it from another folder.
-
-```bash
-python3 benchmark/bench_rr.py files.txt DIR 15 variants.txt
-```
+Only the chosen Go checker and the Python checker live in this repository. The other variants, the test inputs and the timing scripts are in the private Gitea repository `jaakkokorhonen/brand-book-benchmark` on Jaakko Korhonen's workstation. Its `compare.py` checks a variant against the Python checker, and its `bench_rr.py` runs the round-robin timing used above.

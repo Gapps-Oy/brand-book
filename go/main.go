@@ -131,6 +131,39 @@ func pyWordClasses(p string) string {
 	return b.String()
 }
 
+// pySpaceClasses makes \s and \S follow Python, whose whitespace also covers the
+// separators \x1c to \x1f that .NET \s leaves out.
+func pySpaceClasses(p string) string {
+	var b strings.Builder
+	inClass := false
+	for i := 0; i < len(p); i++ {
+		c := p[i]
+		if c == '\\' && i+1 < len(p) {
+			n := p[i+1]
+			i++
+			switch {
+			case n == 's' && inClass:
+				b.WriteString(`\s\x1c-\x1f`)
+			case n == 's':
+				b.WriteString(`[\s\x1c-\x1f]`)
+			case n == 'S' && !inClass:
+				b.WriteString(`[^\s\x1c-\x1f]`)
+			default:
+				b.WriteByte('\\')
+				b.WriteByte(n)
+			}
+			continue
+		}
+		if c == '[' && !inClass {
+			inClass = true
+		} else if c == ']' && inClass {
+			inClass = false
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
 func compile(p string, opts regexp2.RegexOptions) *regexp2.Regexp {
 	return compileV(p, opts, true)
 }
@@ -139,6 +172,7 @@ func compile(p string, opts regexp2.RegexOptions) *regexp2.Regexp {
 // (faster) .NET word classes otherwise.
 func compileV(p string, opts regexp2.RegexOptions, py bool) *regexp2.Regexp {
 	p = strings.ReplaceAll(p, "(?P<", "(?<")
+	p = pySpaceClasses(p)
 	if py {
 		p = pyWordClasses(p)
 	}

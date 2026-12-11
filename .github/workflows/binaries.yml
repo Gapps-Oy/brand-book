@@ -1,0 +1,50 @@
+name: Checker binaries
+
+on:
+  pull_request:
+    paths: ["gapps-brand/**", "go/**", ".github/workflows/binaries.yml"]
+  push:
+    branches: [main]
+    paths: ["gapps-brand/**", "go/**", ".github/workflows/binaries.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  same-as-python:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            binary: check-windows-amd64.exe
+          - runner: windows-11-arm
+            binary: check-windows-arm64.exe
+          - runner: ubuntu-latest
+            binary: check-linux-amd64
+          - runner: ubuntu-24.04-arm
+            binary: check-linux-arm64
+          - runner: macos-latest
+            binary: check-darwin-arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compare the binary with the Python checker on every Markdown file
+        shell: bash
+        run: |
+          files=$(git ls-files '*.md')
+          python gapps-brand/scripts/check_text.py --json $files > python.json || true
+          ./gapps-brand/bin/${{ matrix.binary }} --json $files > binary.json || true
+          python - <<'PY'
+          import json, sys
+          want = json.load(open("python.json", encoding="utf-8"))
+          got = json.load(open("binary.json", encoding="utf-8"))
+          print(f"python {len(want)} findings, binary {len(got)} findings")
+          sys.exit(0 if want == got else 1)
+          PY

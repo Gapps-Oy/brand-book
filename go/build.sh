@@ -2,7 +2,7 @@
 # Build the checker for every platform into gapps-brand/bin. Needs only Go.
 set -e
 cd "$(dirname "$0")"
-out=../../gapps-brand/bin
+out=../gapps-brand/bin
 mkdir -p "$out"
 for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
   os=${target%/*}; arch=${target#*/}; ext=""
