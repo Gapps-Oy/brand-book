@@ -26,11 +26,13 @@
 |---|---|---|
 | `--gapps-blue` | `#0421D5` | brand colour, buttons, links, logo mark |
 | `--gapps-navy` | `#15295A` | dark surfaces and headings on light tints |
-| `--gapps-orange` | `#FF5C38` | accent, used sparingly |
+| `--gapps-orange` | `#FF5C38` | accent, used sparingly, see contrast below |
 | `--gapps-black` | `#000000` | body text |
 | `--gapps-white` | `#FFFFFF` | background, text on blue |
 | `--gapps-cream` | `#FBF8F3` | warm section background |
 | `--gapps-mist` | `#EEF8F9` | cool section background |
+
+Contrast on white is 3.07:1 for orange, below the WCAG AA 4.5:1 for normal text. Use orange only for decoration, icons or text of at least 24 px. Blue on white is 9.62:1 and white on navy 14.03:1, both fine for any text.
 
 The hero uses a strong yellow photo background with a white pattern. Its exact value lives in the image, not in CSS, so it is not a token.
 

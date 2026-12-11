@@ -1,5 +1,4 @@
-@import url("tokens.css");
-
+/* Load after base.css, which imports tokens.css. */
 .button {
   display: inline-block;
   padding: 12px 24px;

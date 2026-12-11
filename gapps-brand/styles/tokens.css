@@ -40,9 +40,7 @@
   --radius-large: 42px;
   --radius-medium: 25px;
   --radius-small: 12px;
-
-  /* Breakpoints, for reference in media queries */
-  --breakpoint-mobile: 767px;
-  --breakpoint-tablet: 1139px;
-  --breakpoint-desktop: 1280px;
 }
+
+/* Breakpoints. CSS variables do not work in media queries, so use these values directly:
+   mobile up to 767px, tablet 768px to 1139px, desktop from 1280px. */
