@@ -1,0 +1,5 @@
+id,kuvio,viesti,vakavuus
+ajatusviiva,(?<=\w) - (?=\w),käytä ajatusviivaa – välilyönnein,virhe
+kaksoisvali,(?<=\S)  +(?=\S),kaksi välilyöntiä peräkkäin,virhe
+huutomerkit,"!{2,}",vain yksi huutomerkki,virhe
+isot-kirjaimet,\b[A-ZÄÖ]{6,}\b,vältä isoja kirjaimia korostuksena,huomio

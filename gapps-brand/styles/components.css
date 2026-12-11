@@ -1,0 +1,41 @@
+@import url("tokens.css");
+
+.button {
+  display: inline-block;
+  padding: 12px 24px;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-button);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+.button:hover { background: transparent; color: var(--color-primary); }
+.button:disabled, .button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+
+.card {
+  padding: 32px;
+  border-radius: var(--radius-medium);
+  background: var(--gapps-mist);
+}
+.card--warm { background: var(--gapps-cream); }
+
+.field {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--gapps-navy);
+  border-radius: var(--radius-small);
+  font: inherit;
+}
+.field:focus { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+.quote {
+  padding: 32px;
+  border-radius: var(--radius-large);
+  background: var(--gapps-navy);
+  color: var(--gapps-white);
+}
+.quote cite { display: block; margin-top: 16px; font-style: normal; font-weight: var(--font-weight-semibold); }
