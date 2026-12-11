@@ -78,10 +78,12 @@ the Windows engine for `testdata/run.sh`.
 
 Never edit `go/pcre2` by hand. It is an unmodified copy of a PCRE2 release that
 holds only the files the checker compiles, and only `go/update-pcre2.sh` replaces
-it, from a signed PCRE2 release, so that a security update of PCRE2 is a copy. The weekly workflow `update.yml` opens a pull
-request from `auto/update` with new Go, zig and PCRE2 versions and Go
-modules. A maintainer reviews its diff and approves it after the required
-checks pass, like any other change.
+it, from a signed PCRE2 release, so that a security update of PCRE2 is a copy. The workflow `update.yml` runs on
+Wednesday and opens a pull request from `auto/update` with new Go, zig and
+PCRE2 versions, and opens an issue when a step fails. Dependabot opens the pull
+requests for Go modules and actions on the same day. A maintainer reviews the
+diff and approves it after the required checks pass, like any other change. A
+release is published only after a human approves the Thursday release review.
 
 These steps follow the
 [Gapps software development process](https://github.com/Gapps-Oy/license-templates/blob/main/DEVELOPMENT-PROCESS.md).

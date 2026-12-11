@@ -23,7 +23,7 @@ On Linux and macOS the checker runs PCRE2 with its JIT and falls back to the PCR
 
 ## Build
 
-`go/build.sh` builds all six binaries and `gapps-brand/bin/SHA256SUMS`. It needs Go and zig in the versions of `go/versions.env`, and fails on any C compiler warning. The build is reproducible, and CI requires the committed binaries to match it. A weekly workflow updates Go, zig, PCRE2 and the Go modules in a pull request, and nothing is published unless the build, `go vet`, `go test`, govulncheck and the compiler are clean, a maintainer approves and a tag is pushed. See [CI](docs/paths/ci.md).
+`go/build.sh` builds all six binaries and `gapps-brand/bin/SHA256SUMS`. It needs Go and zig in the versions of `go/versions.env`, and fails on any C compiler warning. The build is reproducible, and CI requires the committed binaries to match it. On Wednesday a workflow updates Go, zig and PCRE2 in a pull request, and Dependabot updates the Go modules and the actions. On Thursday a release review draws up the release note, and a human approves it. Nothing is published unless the build, `go vet`, `go test`, govulncheck and the compiler are clean, the required checks pass and the reviewer approves the tag. See [CI](docs/paths/ci.md).
 
 The checker, the choice of Go and its speed against other ports and the test results are described in [SCRIPTS.md](SCRIPTS.md).
 
