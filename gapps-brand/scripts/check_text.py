@@ -3,6 +3,8 @@
 
 Usage: check_text.py [--json] [--fix] [FILE ...]
 Reads stdin when no file is given. Exits 1 when any `virhe` is found.
+Lines containing `check-text: ignore` are skipped. With --fix on stdin the
+fixed text goes to stdout and the findings to stderr.
 """
 import argparse
 import csv
@@ -12,6 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+IGNORE = "check-text: ignore"
 SEVERITY = {"kielletty": "virhe", "oikea_muoto": "virhe", "vältä": "huomio"}
 
 
@@ -38,6 +41,8 @@ def load_rules():
 def check(name, text, rules):
     findings = []
     for lineno, line in enumerate(text.splitlines(), 1):
+        if IGNORE in line:
+            continue
         for rule in rules:
             for m in rule["pattern"].finditer(line):
                 if m.group(0) == rule["suggestion"]:
@@ -70,17 +75,21 @@ def main():
 
     findings = []
     for name, text in sources:
-        if args.fix and name != "<stdin>":
+        if args.fix:
             text = fix(text, rules)
-            Path(name).write_text(text, encoding="utf-8")
+            if name == "<stdin>":
+                sys.stdout.write(text)
+            else:
+                Path(name).write_text(text, encoding="utf-8")
         findings += check(name, text, rules)
 
+    out = sys.stderr if args.fix and not args.files else sys.stdout
     if args.json:
-        print(json.dumps(findings, ensure_ascii=False, indent=2))
+        print(json.dumps(findings, ensure_ascii=False, indent=2), file=out)
     else:
         for f in findings:
             arrow = f"  → {f['suggestion']}" if f["suggestion"] else ""
-            print(f"{f['file']}:{f['line']}:{f['column']}  {f['severity']}  {f['match']!r}: {f['message']}{arrow}")
+            print(f"{f['file']}:{f['line']}:{f['column']}  {f['severity']}  {f['match']!r}: {f['message']}{arrow}", file=out)
     return 1 if any(f["severity"] == "virhe" for f in findings) else 0
 
 

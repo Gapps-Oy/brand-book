@@ -26,4 +26,4 @@ Back claims with numbers, customer names and quotes with name and title. No supe
 
 Hyvä: "Saat meiltä Google Workspacen hallinnan palveluna – käyttöönotosta käyttäjätukeen."
 
-Huono: "Gapps tarjoaa asiakkailleen maailmanluokan Google Workspace ratkaisuja."
+Huono: "Gapps tarjoaa asiakkailleen maailmanluokan Google Workspace ratkaisuja." <!-- check-text: ignore -->
