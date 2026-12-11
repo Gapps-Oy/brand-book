@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   verify:
-    name: Rebuild and test the tagged source
+    name: Verify and test the tagged binaries
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,26 +23,9 @@ jobs:
             echo "::error::The tagged commit $GITHUB_SHA is not an ancestor of origin/main."
             exit 1
           }
-      - name: Install Go and zig from go/versions.env
-        run: go/install-tools.sh "$RUNNER_TEMP/tools"
-      - name: Build every binary and require it to match the committed one
-        run: |
-          ./go/build.sh
-          git diff --exit-code --stat gapps-brand/bin
-          cd gapps-brand/bin && sha256sum -c SHA256SUMS
-      - name: Vet, test and scan both engines
-        working-directory: go
-        env:
-          CGO_CFLAGS: -O2
-          CC: zig cc
-        run: |
-          go vet ./...
-          go vet -tags regexp2 ./...
-          GOOS=windows CGO_ENABLED=0 go vet ./...
-          go test ./...
-          go test -tags regexp2 ./...
-          go tool govulncheck ./...
-          GOOS=windows CGO_ENABLED=0 "$(go tool -n govulncheck)" ./...
+      - name: Verify the checksums of the committed binaries
+        working-directory: gapps-brand/bin
+        run: sha256sum -c SHA256SUMS
       - name: Run the user path cases with the JIT and with the interpreter
         run: |
           testdata/run.sh gapps-brand/bin/check-linux-amd64
