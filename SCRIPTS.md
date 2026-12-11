@@ -8,11 +8,7 @@ gapps-brand/bin/check-darwin-arm64 draft.md
 
 ## Decision
 
-The skill uses the Go checker, running files in parallel, with PCRE2 and its JIT on Linux and macOS and regexp2 on Windows.
-
-Changed on 11 December 2026 from regexp2 on every platform. PCRE2 with JIT is two to four times as fast on large inputs and builds for every platform from one Linux machine with `zig cc`. Windows keeps regexp2, because Arbitrary Code Guard and endpoint protection there can block the executable memory a JIT needs. Where Linux or macOS refuses that memory, PCRE2 falls back to its interpreter. A slow rule now stops at the PCRE2 step limit on Linux and macOS and at the one-second clock on Windows, and the message says the rule was too slow.
-
-The first decision follows.
+The skill uses the Go checker built with regexp2, running files in parallel.
 
 Decided on 11 December 2026 after the comparison below. It is the fastest variant that runs on Linux, macOS and Windows from one build machine without any library, at 73 ms on continuous-ops against Python's 389 ms. The PCRE2 variants are four times as fast again but need the PCRE2 C library on every platform. The Go checker later got `--fix` and stdin, and the Python checker left the skill.
 
@@ -159,6 +155,6 @@ The machine was under load from other work during this run, so large-input times
 
 ## Build and run the comparison
 
-The Go binaries for the skill are built with `go/build.sh`, which needs Go and zig in the versions of `go/versions.env` and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with those versions and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform with `testdata/run.sh`, which runs one case per user path and fails unless the findings, fixed text, stderr and exit code match `testdata/expected` byte for byte, line ends aside. `testdata/expected` is the specification of the checker. A change that finds more or less updates it with `testdata/run.sh BINARY --update`, and the reviewer of the pull request judges the change from its diff. Matching the Python checker is no longer required. It was the evidence that the port from Python broke nothing, and the expected output matched Python when it was first written.
+The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform with `testdata/run.sh`, which runs one case per user path and fails unless the findings, fixed text, stderr and exit code match `testdata/expected` byte for byte, line ends aside. `testdata/expected` is the specification of the checker. A change that finds more or less updates it with `testdata/run.sh BINARY --update`, and the reviewer of the pull request judges the change from its diff. Matching the Python checker is no longer required. It was the evidence that the port from Python broke nothing, and the expected output matched Python when it was first written.
 
 Only the chosen Go checker lives in this repository. The Python reference checker, the other variants, the test inputs and the timing scripts are in a private benchmark repository outside GitHub. Its `compare.py` checks a variant against the Python checker, and its `bench_rr.py` runs the round-robin timing used above.
