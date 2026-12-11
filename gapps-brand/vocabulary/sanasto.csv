@@ -9,3 +9,42 @@ G Suite,Google Workspace,kielletty,vanha tuotenimi
 asiakkailleen,asiakkaille tai sinulle,vältä,puhuttele lukijaa sinä-muodossa
 maailmanluokan,konkreettinen näyttö,vältä,ei superlatiiveja ilman lähdettä
 ratkaisutoimittaja,teknologiakumppani,vältä,Gapps on kumppani eikä pelkkä toimittaja
+diagrammi,kaavio,oikea_muoto,suomeksi kaavio
+fixed-fee,Service Fee,oikea_muoto,palvelumaksun vakiotermi
+Functional Support Agent,Support Engineer,oikea_muoto,roolin nimi
+Functional Support,Operational Support,oikea_muoto,palvelun nimi
+Service Manager,Service Lead,oikea_muoto,tittelin nimi
+Event Window,Maintenance Window,oikea_muoto,ITIL 4 -termi
+DevOps Engineer (AppOps),AppOps Engineer,oikea_muoto,tittelin nimi
+Project Consultant,Project Engineer tai Project Architect,vältä,tittelin nimi
+Fresh service,Freshservice,oikea_muoto,tuotenimen kirjoitusasu
+Jump Cloud,JumpCloud,oikea_muoto,tuotenimen kirjoitusasu
+Chrome book,Chromebook,oikea_muoto,tuotenimen kirjoitusasu
+Google Meet laitteet,Google Meet -laitteet,oikea_muoto,monisanainen alkuosa välilyönnillä ja yhdysmerkillä
+Google Workspace palvelut,Google Workspace -palvelut,oikea_muoto,monisanainen alkuosa välilyönnillä ja yhdysmerkillä
+Google Cloud palvelut,Google Cloud -palvelut,oikea_muoto,monisanainen alkuosa välilyönnillä ja yhdysmerkillä
+Secure Infrastructure and Platform,Secure Infrastructure & Platform,oikea_muoto,yksikön nimen kirjoitusasu
+Project and Change Manager,Project & Change Manager,oikea_muoto,nimikkeen kirjoitusasu
+Cloud and Security Architect,Cloud & Security Architect,oikea_muoto,nimikkeen kirjoitusasu
+Time and Materials,Time & Materials,oikea_muoto,vakioitu termi
+Operational Support Scope,Support Scope,oikea_muoto,vakioitu termi
+small-scale SRE engineering,SRE Engineering,oikea_muoto,vakioitu termi
+out of SLA scope,outside the Managed Service Scope,vältä,vakioitu termi
+Excluded from SLA scope,outside the Managed Service Scope,vältä,vakioitu termi
+return to customer,inform the customer and offer T&M assistance,vältä,vakioitu menettely
+close if out of scope,inform the customer and offer T&M assistance,vältä,vakioitu menettely
+Gapps,Gapps,erisnimi,yhtiön nimi
+Google,Google,erisnimi,tuotenimi
+Essentials,Essentials,erisnimi,yksikön nimi
+Happeo,Happeo,erisnimi,tuotenimi
+Freshdesk,Freshdesk,erisnimi,tuotenimi
+Tricent,Tricent,erisnimi,tuotenimi
+Suomi,Suomi,erisnimi,maan nimi
+implementoi,käyttöönotto tai ottaa käyttöön,vältä,gappsgroup.com käyttää käyttöönottoa 61 kertaa ja implementointia kerran
+migraati,siirtymä tai siirto,vältä,gappsgroup.com käyttää siirtymää 19 kertaa ja migraatiota 3 kertaa
+pilvimigraati,pilvisiirtymä,vältä,gappsgroup.com puhuu pilvisiirtymästä
+onboarding,perehdytys,vältä,gappsgroup.com puhuu perehdyttämisestä 11 kertaa eikä onboardingista kertaakaan
+change management,muutoksen johtaminen,vältä,gappsgroup.com puhuu muutoksen johtamisesta yhteisenä matkana
+loppukäyttäj,työntekijä tai käyttäjä,vältä,gappsgroup.com perehdyttää työntekijät ja tarjoaa käyttäjätukea
+roadmap,tiekartta,vältä,gappsgroup.com puhuu tiekartan laatimisesta
+saumat,vaivaton,vältä,gappsgroup.com käyttää vaivatonta 9 kertaa ja saumatonta 2 kertaa
