@@ -1,6 +1,6 @@
 name: Release review
 
-# The Thursday release review. A push to main that changes the binaries starts a draft
+# The Thursday release review. A push to main that changes the binaries or the vocabulary starts a draft
 # release note, held in a draft GitHub release, that links the green check runs of the commit. A tag is created only after a
 # human approves the job Approve and tag in the environment release, whose required reviewers
 # are set in the repository settings. The tag starts release.yml, which verifies, tests,
@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - gapps-brand/bin/**
+      - gapps-brand/vocabulary/**
   workflow_dispatch:
 
 permissions:
@@ -42,6 +43,34 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Require the vocabulary check of the commit on all six binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # No tag is computed unless every binary compiled the vocabulary of this commit.
+          # binaries.yml starts on the same push, so wait until its six jobs have finished.
+          name='Vocabulary compiles with the shipped binaries'
+          deadline=$((SECONDS + 3600))
+          while :; do
+            gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" --paginate \
+              -q '.check_runs[]' \
+              | jq -s --arg name "$name" '[.[] | select(.name | startswith($name))]' > vocabulary.json
+            total=$(jq length vocabulary.json)
+            open=$(jq '[.[] | select(.status != "completed")] | length' vocabulary.json)
+            if [ "$total" -ge 6 ] && [ "$open" -eq 0 ]; then break; fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The vocabulary check of $GITHUB_SHA did not finish on all six binaries in time."
+              exit 1
+            fi
+            sleep 30
+          done
+          bad=$(jq -r '.[] | select(.conclusion != "success") | "\(.name): \(.conclusion)"' vocabulary.json)
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            echo "::error::The vocabulary of $GITHUB_SHA does not compile with the shipped binaries, so no tag is computed."
+            exit 1
+          fi
       - name: Compute the next semver tag
         id: next
         env:
