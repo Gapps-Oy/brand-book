@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -24,11 +27,28 @@ var maskRe = regexp2.MustCompile("`[^`\\n]+`|\\]\\([^)\\n]*\\)|<?https?://[^\\s>
 var langFi = regexp2.MustCompile(`^lang:\s*fi\s*$`, regexp2.Multiline)
 var wordsRe = compile(`[\w&.]+`, regexp2.None)
 
+// lazyRe compiles a pattern on first use. Safe for concurrent callers.
+type lazyRe struct {
+	once sync.Once
+	src  string
+	opts regexp2.RegexOptions
+	py   bool
+	re   *regexp2.Regexp
+}
+
+func (l *lazyRe) get() *regexp2.Regexp {
+	l.once.Do(func() { l.re = compileV(l.src, l.opts, l.py) })
+	return l.re
+}
+
 type rule struct {
 	id, message, suggestion, severity string
 	vocabulary                        bool
-	pattern, patternFi                *regexp2.Regexp
-	hasOsuma                          bool
+	// pat[py][fi]: py selects Python-faithful word classes, fi the Finnish heading variant.
+	pat      [2][2]*lazyRe
+	hasOsuma bool
+	lineSafe bool
+	pre      func(*pline) bool
 }
 
 type finding struct {
@@ -112,7 +132,16 @@ func pyWordClasses(p string) string {
 }
 
 func compile(p string, opts regexp2.RegexOptions) *regexp2.Regexp {
-	p = pyWordClasses(strings.ReplaceAll(p, "(?P<", "(?<"))
+	return compileV(p, opts, true)
+}
+
+// compileV compiles with Python-faithful word classes when py is set, and with the native
+// (faster) .NET word classes otherwise.
+func compileV(p string, opts regexp2.RegexOptions, py bool) *regexp2.Regexp {
+	p = strings.ReplaceAll(p, "(?P<", "(?<")
+	if py {
+		p = pyWordClasses(p)
+	}
 	re, err := regexp2.Compile(p, opts)
 	if err != nil {
 		die(fmt.Errorf("pattern %q: %v", p, err))
@@ -120,7 +149,116 @@ func compile(p string, opts regexp2.RegexOptions) *regexp2.Regexp {
 	return re
 }
 
-func loadRules(root string) []rule {
+func newLazy(src string, opts regexp2.RegexOptions, py bool) *lazyRe {
+	return &lazyRe{src: src, opts: opts, py: py}
+}
+
+func containsAny(s string, subs ...string) bool {
+	for _, x := range subs {
+		if strings.Contains(s, x) {
+			return true
+		}
+	}
+	return false
+}
+
+func isPyWord(r rune) bool {
+	return r == '_' || unicode.In(r, unicode.L, unicode.Nd, unicode.Nl, unicode.No)
+}
+
+// repeatedWordCandidate is a necessary condition of the toistuva-sana rule: the trailing word
+// run of one space or tab separated token starts the next token.
+func repeatedWordCandidate(s string) bool {
+	prev := ""
+	for len(s) > 0 {
+		for len(s) > 0 && (s[0] == ' ' || s[0] == '\t') {
+			s = s[1:]
+		}
+		if len(s) == 0 {
+			break
+		}
+		end := strings.IndexAny(s, " \t")
+		if end < 0 {
+			end = len(s)
+		}
+		tok := s[:end]
+		s = s[end:]
+		if prev != "" {
+			i := len(prev)
+			for i > 0 {
+				r, sz := utf8.DecodeLastRuneInString(prev[:i])
+				if !isPyWord(r) {
+					break
+				}
+				i -= sz
+			}
+			if i < len(prev) && strings.HasPrefix(tok, prev[i:]) {
+				return true
+			}
+		}
+		prev = tok
+	}
+	return false
+}
+
+func upperRun6(s string) bool {
+	n := 0
+	for _, r := range s {
+		if (r >= 'A' && r <= 'Z') || r == 'Ä' || r == 'Ö' {
+			n++
+			if n >= 6 {
+				return true
+			}
+		} else {
+			n = 0
+		}
+	}
+	return false
+}
+
+// prefilters maps an exact regex.csv pattern to a cheap necessary condition for a match on a
+// line. A pattern that is not listed (for example after a rule edit) runs on every line.
+var prefilters = map[string]func(*pline) bool{
+	`(?<=\w)[ \t]+[-–—][ \t]+(?=\w)`: func(l *pline) bool { return containsAny(l.text, "-", "–", "—") },
+	`(?<=\S)  +(?=\S)`:               func(l *pline) bool { return strings.Contains(l.text, "  ") },
+	`!{2,}`:                          func(l *pline) bool { return strings.Contains(l.text, "!!") },
+	`\b[A-ZÄÖ]{6,}\b`:                func(l *pline) bool { return upperRun6(l.text) },
+	`(?<=\w) \([^)]*\)`:              func(l *pline) bool { return strings.Contains(l.text, " (") },
+	`[ \t]/[ \t]`:                    func(l *pline) bool { return containsAny(l.text, " /", "\t/") },
+	`(?<![\w./:])(?![A-Z]+/[A-Z]+\b)[A-Za-zÅÄÖåäö]{3,}/[A-Za-zÅÄÖåäö]{3,}(?![\w/])`: func(l *pline) bool { return strings.Contains(l.text, "/") },
+	`\b\w+\(s\)`:          func(l *pline) bool { return strings.Contains(l.text, "(s)") },
+	`(?i)\besim\.`:        func(l *pline) bool { return strings.Contains(l.lower, "esim.") },
+	`(?i)\bts\.`:          func(l *pline) bool { return strings.Contains(l.lower, "ts.") },
+	`\b(?:e\.g\.|i\.e\.)`: func(l *pline) bool { return containsAny(l.text, "e.g.", "i.e.") },
+	`\w[ \t]+[,.:;](?=\s|$)`: func(l *pline) bool {
+		return containsAny(l.text, " ,", " .", " :", " ;", "\t,", "\t.", "\t:", "\t;")
+	},
+	`(?<![\w-])(\w+)[ \t]+\1\b(?!-)`: func(l *pline) bool { return repeatedWordCandidate(l.text) },
+	`^#+\s*\d+(?:\.\d+)*\.?\s`:       func(l *pline) bool { return strings.HasPrefix(l.text, "#") },
+	`(?<=[a-zåäö]): (?=[a-zåäö])`:    func(l *pline) bool { return strings.Contains(l.text, ": ") },
+	`\bRP\b`:                         func(l *pline) bool { return strings.Contains(l.text, "RP") },
+	`—`:                              func(l *pline) bool { return strings.Contains(l.text, "—") },
+	`^#+\s*(?:Step|Vaihe)\s+\d+\s*[-–—,:]`: func(l *pline) bool { return strings.HasPrefix(l.text, "#") },
+	`\bBQ\b`:              func(l *pline) bool { return strings.Contains(l.text, "BQ") },
+	`\bhtp\b`:             func(l *pline) bool { return strings.Contains(l.text, "htp") },
+	`\bGapps (?:OY|oy)\b`: func(l *pline) bool { return strings.Contains(l.text, "Gapps ") },
+	`\bMonday CRM\b`:      func(l *pline) bool { return strings.Contains(l.text, "Monday CRM") },
+	`\b(?:Business-ID|Business Id|BusinessID)\b`:                                                   func(l *pline) bool { return strings.Contains(l.text, "Business") },
+	`^{suomi}#+\s+\S+(?:\s+\S+)*?\s+-?(?P<osuma>(?!(?:{erisnimet}))(?![A-ZÅÄÖ]{2,}\b)[A-ZÅÄÖ]\w*)`: func(l *pline) bool { return strings.HasPrefix(l.text, "#") },
+}
+
+// crossesNewline reports whether a pattern may match a line break and so cannot run on joined lines.
+func crossesNewline(kuvio string) bool {
+	return containsAny(kuvio, `\s`, `\S`, `\W`, `\D`, `[^`, `\n`, `\r`, `\v`, `\f`, `(?s`, `\p{`, `\P{`)
+}
+
+type vocabSet struct {
+	rules    []*rule
+	pat      [2]*lazyRe
+	prefixes []string
+}
+
+func loadRules(root string) ([]rule, *vocabSet) {
 	var rules []rule
 	names := map[string]bool{}
 	for _, row := range readCSV(filepath.Join(root, "vocabulary", "sanasto.csv")) {
@@ -136,8 +274,7 @@ func loadRules(root string) []rule {
 		if row["tyyppi"] == "erisnimi" {
 			continue
 		}
-		p := compile(`(?<!\w)`+regexp2.Escape(row["termi"]), regexp2.IgnoreCase)
-		rules = append(rules, rule{id: row["termi"], pattern: p, patternFi: p, vocabulary: true,
+		rules = append(rules, rule{id: row["termi"], vocabulary: true,
 			message: row["selitys"], suggestion: row["suositus"], severity: severityMap[row["tyyppi"]]})
 	}
 	var nl []string
@@ -156,12 +293,16 @@ func loadRules(root string) []rule {
 	}
 	alternation := strings.Join(nl, "|")
 	for _, row := range readCSV(filepath.Join(root, "vocabulary", "regex.csv")) {
-		kuvio := strings.ReplaceAll(row["kuvio"], "{erisnimet}", alternation)
-		rules = append(rules, rule{id: row["id"],
-			pattern:   compile(strings.ReplaceAll(kuvio, "{suomi}", finnishHeading), regexp2.None),
-			patternFi: compile(strings.ReplaceAll(kuvio, "{suomi}", ""), regexp2.None),
-			message:   row["viesti"], severity: row["vakavuus"],
-			hasOsuma: strings.Contains(kuvio, "(?P<osuma>")})
+		raw := row["kuvio"]
+		kuvio := strings.ReplaceAll(raw, "{erisnimet}", alternation)
+		r := rule{id: row["id"], message: row["viesti"], severity: row["vakavuus"],
+			hasOsuma: strings.Contains(kuvio, "(?P<osuma>"), pre: prefilters[raw],
+			lineSafe: !crossesNewline(kuvio) && !strings.Contains(kuvio, "{suomi}")}
+		for py := 0; py < 2; py++ {
+			r.pat[py][0] = newLazy(strings.ReplaceAll(kuvio, "{suomi}", finnishHeading), regexp2.Multiline, py == 1)
+			r.pat[py][1] = newLazy(strings.ReplaceAll(kuvio, "{suomi}", ""), regexp2.Multiline, py == 1)
+		}
+		rules = append(rules, r)
 	}
 	key := func(r rule) int {
 		if r.vocabulary {
@@ -170,7 +311,42 @@ func loadRules(root string) []rule {
 		return 0
 	}
 	sort.SliceStable(rules, func(i, j int) bool { return key(rules[i]) < key(rules[j]) })
-	return rules
+
+	vs := &vocabSet{}
+	var parts []string
+	startsWord := true
+	seen := map[string]bool{}
+	for i := range rules {
+		if !rules[i].vocabulary {
+			continue
+		}
+		r := &rules[i]
+		parts = append(parts, fmt.Sprintf("(?<v%d>%s)", len(vs.rules), regexp2.Escape(r.id)))
+		vs.rules = append(vs.rules, r)
+		f, _ := utf8.DecodeRuneInString(r.id)
+		if !(unicode.IsLetter(f) || unicode.IsDigit(f)) {
+			startsWord = false
+		}
+		rs := []rune(strings.ToLower(r.id))
+		if len(rs) > 4 {
+			rs = rs[:4]
+		}
+		if p := string(rs); !seen[p] {
+			seen[p] = true
+			vs.prefixes = append(vs.prefixes, p)
+		}
+	}
+	if len(parts) > 0 {
+		body := "(?:" + strings.Join(parts, "|") + ")"
+		// Every term starts with a word character, so a word boundary equals not preceded by one.
+		start := `(?<!\w)`
+		if startsWord {
+			start = `\b`
+		}
+		vs.pat[0] = newLazy(start+body, regexp2.IgnoreCase, false)
+		vs.pat[1] = newLazy(`(?<!\w)`+body, regexp2.IgnoreCase, true)
+	}
+	return rules, vs
 }
 
 func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
@@ -195,7 +371,7 @@ func splitLines(s string) []string {
 }
 
 func mask(line string) string {
-	if !strings.ContainsAny(line, "`](<h") {
+	if !strings.ContainsAny(line, "`<") && !strings.Contains(line, "](") && !strings.Contains(line, "http") {
 		return line
 	}
 	out, err := maskRe.ReplaceFunc(line, func(m regexp2.Match) string {
@@ -208,14 +384,32 @@ func mask(line string) string {
 }
 
 type pline struct {
-	no   int
-	text string
+	no    int
+	text  string
+	lower string
+	runes int
 }
 
-func proseLines(text string) []pline {
+// exotic reports a rune whose Python \w status differs from .NET's: Mn, Pc other than "_", Nl, No.
+func exotic(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			for _, r := range s[i:] {
+				if r >= 0x80 && unicode.In(r, unicode.Mn, unicode.Pc, unicode.Nl, unicode.No) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	return false
+}
+
+func proseLines(text string) ([]pline, bool) {
 	lines := splitLines(text)
 	var out []pline
 	inCode := false
+	ex := false
 	inFront := len(lines) > 0 && strings.TrimFunc(lines[0], pySpace) == "---"
 	for i, line := range lines {
 		no := i + 1
@@ -233,9 +427,13 @@ func proseLines(text string) []pline {
 		if inCode || strings.Contains(line, ignoreMarker) || strings.HasPrefix(ls, "|") {
 			continue
 		}
-		out = append(out, pline{no, mask(line)})
+		m := mask(line)
+		if !ex && exotic(m) {
+			ex = true
+		}
+		out = append(out, pline{no: no, text: m, lower: strings.ToLower(m), runes: utf8.RuneCountInString(m)})
 	}
-	return out
+	return out, ex
 }
 
 func isFinnish(text string) bool {
@@ -251,7 +449,13 @@ func isFinnish(text string) bool {
 	return end > 0 && ok
 }
 
-func makeFinding(name string, lineno int, r *rule, m *regexp2.Match) finding {
+type rawFinding struct {
+	finding
+	order int
+}
+
+// makeFinding builds a finding. col0 is the rune offset of the line start in the matched text.
+func makeFinding(name string, lineno int, r *rule, m *regexp2.Match, col0 int) finding {
 	f := finding{File: name, Line: lineno, Severity: r.severity, Rule: r.id, Message: r.message, Suggestion: r.suggestion}
 	if r.hasOsuma {
 		g := m.GroupByName("osuma")
@@ -259,82 +463,139 @@ func makeFinding(name string, lineno int, r *rule, m *regexp2.Match) finding {
 			f.Column = 0
 			return f
 		}
-		f.Column = g.Captures[len(g.Captures)-1].Index + 1
-		s := g.Captures[len(g.Captures)-1].String()
+		c := g.Captures[len(g.Captures)-1]
+		f.Column = c.Index - col0 + 1
+		s := c.String()
 		f.Match = &s
 		return f
 	}
-	f.Column = m.Index + 1
+	f.Column = m.Index - col0 + 1
 	s := m.String()
 	f.Match = &s
 	return f
 }
 
-func check(name, text string, rules []rule) []finding {
-	findings := []finding{}
-	fi := isFinnish(text)
-	var vocab []*rule
-	var patterns []*rule
-	for i := range rules {
-		if rules[i].vocabulary {
-			vocab = append(vocab, &rules[i])
-		} else {
-			patterns = append(patterns, &rules[i])
-		}
+// scan runs re over the candidate lines, joined with newlines when joined is set (the pattern
+// cannot cross a line break) and one by one otherwise, and calls emit with the line index.
+func scan(re *regexp2.Regexp, lines []pline, cands []int, joined bool, emit func(li int, m *regexp2.Match, col0 int)) {
+	if len(cands) == 0 {
+		return
 	}
-	var vocabRe *regexp2.Regexp
-	if len(vocab) > 0 {
-		parts := make([]string, len(vocab))
-		for i, r := range vocab {
-			parts[i] = fmt.Sprintf("(?<v%d>%s)", i, regexp2.Escape(r.id))
-		}
-		vocabRe = compile(`(?<!\w)(?:`+strings.Join(parts, "|")+")", regexp2.IgnoreCase)
-	}
-	for _, pl := range proseLines(text) {
-		if vocabRe != nil {
-			m, err := vocabRe.FindStringMatch(pl.text)
+	if !joined {
+		for _, li := range cands {
+			m, err := re.FindStringMatch(lines[li].text)
 			for err == nil && m != nil {
-				gs := m.Groups()
-				for gi := 1; gi < len(gs); gi++ {
-					if len(gs[gi].Captures) > 0 {
-						r := vocab[gi-1]
-						if m.String() != r.suggestion {
-							findings = append(findings, makeFinding(name, pl.no, r, m))
-						}
-						break
-					}
-				}
-				m, err = vocabRe.FindNextMatch(m)
-			}
-			if err != nil {
-				die(err)
-			}
-		}
-		for _, r := range patterns {
-			re := r.pattern
-			if fi {
-				re = r.patternFi
-			}
-			m, err := re.FindStringMatch(pl.text)
-			for err == nil && m != nil {
-				findings = append(findings, makeFinding(name, pl.no, r, m))
+				emit(li, m, 0)
 				m, err = re.FindNextMatch(m)
 			}
 			if err != nil {
 				die(err)
 			}
 		}
+		return
 	}
-	sort.SliceStable(findings, func(i, j int) bool {
-		if findings[i].Line != findings[j].Line {
-			return findings[i].Line < findings[j].Line
+	var sb strings.Builder
+	starts := make([]int, len(cands))
+	off := 0
+	for i, li := range cands {
+		if i > 0 {
+			sb.WriteByte('\n')
+			off++
 		}
-		return findings[i].Column < findings[j].Column
+		starts[i] = off
+		sb.WriteString(lines[li].text)
+		off += lines[li].runes
+	}
+	m, err := re.FindStringMatch(sb.String())
+	for err == nil && m != nil {
+		k := sort.Search(len(starts), func(i int) bool { return starts[i] > m.Index }) - 1
+		emit(cands[k], m, starts[k])
+		m, err = re.FindNextMatch(m)
+	}
+	if err != nil {
+		die(err)
+	}
+}
+
+func check(name, text string, rules []rule, vs *vocabSet) []finding {
+	lines, ex := proseLines(text)
+	py := 0
+	if ex {
+		py = 1
+	}
+	fi := 0
+	if isFinnish(text) {
+		fi = 1
+	}
+	var raw []rawFinding
+	all := make([]int, len(lines))
+	for i := range all {
+		all[i] = i
+	}
+	if vs.pat[0] != nil {
+		var cands []int
+		for i := range lines {
+			for _, p := range vs.prefixes {
+				if strings.Contains(lines[i].lower, p) {
+					cands = append(cands, i)
+					break
+				}
+			}
+		}
+		scan(vs.pat[py].get(), lines, cands, true, func(li int, m *regexp2.Match, col0 int) {
+			gs := m.Groups()
+			for gi := 1; gi < len(gs); gi++ {
+				if len(gs[gi].Captures) > 0 {
+					r := vs.rules[gi-1]
+					if m.String() != r.suggestion {
+						raw = append(raw, rawFinding{makeFinding(name, lines[li].no, r, m, col0), -1})
+					}
+					break
+				}
+			}
+		})
+	}
+	order := 0
+	for i := range rules {
+		r := &rules[i]
+		if r.vocabulary {
+			continue
+		}
+		order++
+		cands := all
+		if r.pre != nil {
+			cands = nil
+			for j := range lines {
+				if r.pre(&lines[j]) {
+					cands = append(cands, j)
+				}
+			}
+		}
+		o := order
+		scan(r.pat[py][fi].get(), lines, cands, r.lineSafe, func(li int, m *regexp2.Match, col0 int) {
+			raw = append(raw, rawFinding{makeFinding(name, lines[li].no, r, m, col0), o})
+		})
+	}
+	sort.SliceStable(raw, func(i, j int) bool {
+		a, b := &raw[i], &raw[j]
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		if a.Column != b.Column {
+			return a.Column < b.Column
+		}
+		return a.order < b.order
 	})
+	findings := make([]finding, len(raw))
+	for i := range raw {
+		findings[i] = raw[i].finding
+	}
 	return findings
 }
 
 func main() {
+	debug.SetGCPercent(-1)
+	debug.SetMemoryLimit(2 << 30)
 	args := os.Args[1:]
 	root := ""
 	asJSON := false
@@ -354,21 +615,53 @@ func main() {
 		}
 	}
 	if root == "" {
-		die(fmt.Errorf("usage: check_go --rules DIR [--json] FILE..."))
-	}
-	rules := loadRules(root)
-	all := []finding{}
-	for _, name := range files {
-		b, err := os.ReadFile(name)
+		// Shipped in gapps-brand/bin, so the rules are one folder up from the binary.
+		exe, err := os.Executable()
 		if err != nil {
 			die(err)
 		}
-		text := strings.ReplaceAll(string(b), "\r\n", "\n")
-		text = strings.ReplaceAll(text, "\r", "\n")
-		all = append(all, check(name, text, rules)...)
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
+		root = filepath.Dir(filepath.Dir(exe))
+	}
+	if len(files) == 0 {
+		die(fmt.Errorf("usage: check [--rules DIR] [--json] FILE..."))
+	}
+	rules, vs := loadRules(root)
+	results := make([][]finding, len(files))
+	var wg sync.WaitGroup
+	next := 0
+	var mu sync.Mutex
+	workers := runtime.GOMAXPROCS(0)
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				mu.Lock()
+				i := next
+				next++
+				mu.Unlock()
+				if i >= len(files) {
+					return
+				}
+				b, err := os.ReadFile(files[i])
+				if err != nil {
+					die(err)
+				}
+				text := strings.ReplaceAll(string(b), "\r\n", "\n")
+				text = strings.ReplaceAll(text, "\r", "\n")
+				results[i] = check(files[i], text, rules, vs)
+			}
+		}()
+	}
+	wg.Wait()
+	all := []finding{}
+	for _, r := range results {
+		all = append(all, r...)
 	}
 	w := bufio.NewWriter(os.Stdout)
-	defer w.Flush()
 	exit := 0
 	for _, f := range all {
 		if f.Severity == "virhe" {
@@ -390,7 +683,7 @@ func main() {
 			if f.Suggestion != "" {
 				arrow = "  → " + f.Suggestion
 			}
-			fmt.Fprintf(w, "%s:%d:%d  %s  %q: %s%s\n", f.File, f.Line, f.Column, f.Severity, m, f.Message, arrow)
+			fmt.Fprintf(w, "%s:%d:%d  %s  '%s': %s%s\n", f.File, f.Line, f.Column, f.Severity, m, f.Message, arrow)
 		}
 	}
 	w.Flush()

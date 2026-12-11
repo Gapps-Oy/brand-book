@@ -12,6 +12,14 @@ Source of every value is gappsgroup.com/fi as read on 2026-12-11.
 Read `references/brand.md` for the values and tone, then `references/writing.md` for the writing rules. Use the preferred terms in `vocabulary/sanasto.csv` while writing. When the text is finished, run the checker on it and fix every `virhe` line.
 
 ```bash
+~/.claude/skills/gapps-brand/bin/check-darwin-arm64 draft.md
+```
+
+The `bin` folder has the checker for every platform, named `check-<os>-<cpu>`: `check-darwin-arm64` and `check-darwin-amd64` for macOS, `check-linux-amd64` and `check-linux-arm64` for Linux and the Linux environment of ChromeOS, and `check-windows-amd64.exe` and `check-windows-arm64.exe` for Windows. Pick the one that matches `uname -sm` or, on Windows, `$env:PROCESSOR_ARCHITECTURE`. It finds the rules on its own and needs no Python.
+
+The Python checker gives the same findings and is the fallback when no binary runs. It also handles `--fix` and stdin, which the binaries do not. On Windows the command is usually `python` instead of `python3`.
+
+```bash
 python3 ~/.claude/skills/gapps-brand/scripts/check_text.py draft.md
 ```
 
@@ -32,5 +40,6 @@ Link `styles/base.css`, which imports `tokens.css`, and then `styles/components.
 | `styles/components.css` | button, card, form field, quote block |
 | `vocabulary/sanasto.csv` | terms and proper names: `termi,suositus,tyyppi,selitys` |
 | `vocabulary/regex.csv` | pattern rules: `id,kuvio,viesti,vakavuus` |
-| `scripts/check_text.py` | vocabulary and regex checker |
+| `scripts/check_text.py` | vocabulary and regex checker in Python |
+| `bin/` | the same checker built for each platform |
 | `assets/` | logo SVGs |

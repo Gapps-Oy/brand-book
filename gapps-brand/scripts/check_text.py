@@ -8,6 +8,7 @@ code blocks, table rows, inline code, link targets, URLs and HTML comments. With
 fixed text goes to stdout and the findings to stderr.
 """
 import argparse
+import bisect
 import csv
 import json
 import re
@@ -65,9 +66,36 @@ def vocabulary_pattern(rules):
     """
     vocab = [r for r in rules if r["vocabulary"]]
     if not vocab:
-        return None, []
+        return None, [], ()
     body = "|".join(f"(?P<v{i}>{re.escape(r['id'])})" for i, r in enumerate(vocab))
-    return re.compile(r"(?<!\w)(?:" + body + ")", re.IGNORECASE), vocab
+    # Every term starts with a word character, so \b equals the lookbehind (?<!\w).
+    start = r"\b" if all(re.match(r"\w", r["id"]) for r in vocab) else r"(?<!\w)"
+    # A term can start only where the first four letters of one appear.
+    keys = tuple(sorted({r["id"][:4].casefold() for r in vocab}))
+    return re.compile(start + "(?:" + body + ")", re.IGNORECASE), vocab, keys
+
+
+# A pattern without \s, [^ or \W cannot match across a newline, so it can run once
+# over a whole file instead of once per line.
+CROSSES_LINES = re.compile(r"\\s|\[\^|\\W")
+
+
+def compiled(rules):
+    """Rule groups for check(), built once per rule list."""
+    cache = compiled.__dict__.setdefault("cache", {})
+    if id(rules) not in cache:
+        vocab_re, vocab, keys = vocabulary_pattern(rules)
+        whole, per_line = [], []
+        for index, rule in enumerate(rules):
+            if rule["vocabulary"]:
+                continue
+            if CROSSES_LINES.search(rule["pattern"].pattern):
+                per_line.append((index, rule))
+            else:
+                whole.append((index, rule, {key: re.compile(rule[key].pattern, rule[key].flags | re.MULTILINE)
+                                            for key in ("pattern", "pattern_fi")}))
+        cache[id(rules)] = (vocab_re, vocab, keys, whole, per_line)
+    return cache[id(rules)]
 
 
 def mask(line):
@@ -101,11 +129,39 @@ def is_finnish(text):
     return end > 0 and bool(LANG_FI.search(text[:end]))
 
 
-def finding(name, lineno, rule, m):
+def vocabulary_matches(line, vocab_re, keys):
+    """Vocabulary matches in a line, the same as vocab_re.finditer(line).
+
+    The regex is tried only where the first four letters of a term occur, which is far
+    cheaper than letting a case-insensitive alternation test every position.
+    """
+    folded = line.casefold()
+    if len(folded) != len(line):
+        # Folding changed the length, so positions do not map; scan the line instead.
+        if any(k in folded for k in keys):
+            yield from vocab_re.finditer(line)
+        return
+    starts = set()
+    for k in keys:
+        at = folded.find(k)
+        while at >= 0:
+            starts.add(at)
+            at = folded.find(k, at + 1)
+    end = 0
+    for at in sorted(starts):
+        if at < end:
+            continue
+        m = vocab_re.match(line, at)
+        if m:
+            end = m.end()
+            yield m
+
+
+def finding(name, lineno, rule, m, offset=0):
     # A rule may name the offending part as the group "osuma".
     part = "osuma" if "osuma" in m.re.groupindex else 0
     return {
-        "file": name, "line": lineno, "column": m.start(part) + 1,
+        "file": name, "line": lineno, "column": m.start(part) - offset + 1,
         "severity": rule["severity"], "rule": rule["id"],
         "match": m.group(part), "message": rule["message"],
         "suggestion": rule["suggestion"],
@@ -113,20 +169,33 @@ def finding(name, lineno, rule, m):
 
 
 def check(name, text, rules):
-    findings = []
+    # Each finding is kept with the index of its rule, so ties on the same column sort
+    # in rule order, vocabulary first, as a plain line-by-line scan would give.
+    found = []
     key = "pattern_fi" if is_finnish(text) else "pattern"
-    vocab_re, vocab = vocabulary_pattern(rules)
-    patterns = [r for r in rules if not r["vocabulary"]]
-    for lineno, line in prose_lines(text):
+    vocab_re, vocab, keys, whole, per_line = compiled(rules)
+    lines = list(prose_lines(text))
+    for lineno, line in lines:
         if vocab_re:
-            for m in vocab_re.finditer(line):
+            for m in vocabulary_matches(line, vocab_re, keys):
                 rule = vocab[int(m.lastgroup[1:])]
                 if m.group(0) != rule["suggestion"]:
-                    findings.append(finding(name, lineno, rule, m))
-        for rule in patterns:
+                    found.append((-1, finding(name, lineno, rule, m)))
+        for index, rule in per_line:
             for m in rule[key].finditer(line):
-                findings.append(finding(name, lineno, rule, m))
-    return sorted(findings, key=lambda f: (f["line"], f["column"]))
+                found.append((index, finding(name, lineno, rule, m)))
+    if whole and lines:
+        joined = "\n".join(line for _, line in lines)
+        starts, position = [], 0
+        for _, line in lines:
+            starts.append(position)
+            position += len(line) + 1
+        for index, rule, patterns in whole:
+            for m in patterns[key].finditer(joined):
+                n = bisect.bisect_right(starts, m.start()) - 1
+                found.append((index, finding(name, lines[n][0], rule, m, starts[n])))
+    found.sort(key=lambda item: (item[1]["line"], item[1]["column"], item[0]))
+    return [f for _, f in found]
 
 
 def fix(text, rules):
