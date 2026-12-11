@@ -107,7 +107,7 @@ jobs:
           cd gapps-brand/bin && sha256sum -c SHA256SUMS
 
   govulncheck:
-    name: Go vulnerabilities
+    name: Go vulnerabilities and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -117,3 +117,6 @@ jobs:
       - name: Scan the Go module
         working-directory: go
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: Run the Go tests
+        working-directory: go
+        run: go test ./...

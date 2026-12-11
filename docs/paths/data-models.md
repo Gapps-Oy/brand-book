@@ -28,4 +28,4 @@ The text can also come from stdin, under the file name `<stdin>`.
 
 With `--fix` the fixed text is written back to the file, or to stdout when it came from stdin, and the findings then go to stderr. On Windows all output uses CRLF line ends, as Python's text mode does.
 
-The exit code is 0 when no finding has the severity `virhe`, 1 when at least one does and 2 when a file or a rule cannot be read.
+The exit code is 0 when no finding has the severity `virhe`, 1 when at least one does and 2 when a file or a rule cannot be read or a rule took longer than one second on a line. A rule that times out is skipped on that line, named on stderr with the file and line, and the rest is still checked.
