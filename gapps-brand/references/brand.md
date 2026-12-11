@@ -2,17 +2,15 @@
 
 ## Promise and values
 
-- Promise: "Ihmiskeskeistä techiä". Gapps makes work smooth and secure, with people first.
-- People before technology. Everything starts from the person, and the aim is joy in new ways of working.
-- A culture of development. Gapps plants the seed of a culture of smoothness and develops daily processes together with the customer.
-- Change is never finished. Change management is a shared journey rather than a project.
-- Proof points used on the site: 15 years of experience, over 600 customers, Google Cloud Partner of the Year 2025 in Finland.
+The promise is "Ihmiskeskeistä techiä". Gapps makes work smooth and secure, with people first.
+
+People come before technology. Everything starts from the person, and the aim is joy in new ways of working. Gapps builds a culture of development by planting the seed of a culture of smoothness and developing daily processes together with the customer. Change is never finished, so change management is a shared journey rather than a project.
+
+The site backs this with 15 years of experience, over 600 customers and the Google Cloud Partner of the Year 2025 award in Finland.
 
 ## Tone
 
-- Warm and relaxed, partly colloquial, never sloppy.
-- Concrete before abstract. Numbers, customer names and quotes carry the trust.
-- Speak to one reader as "sinä" and about Gapps as "me".
+The tone is warm and relaxed, partly colloquial but never sloppy. Concrete comes before abstract, and numbers, customer names and quotes carry the trust. Gapps speaks to one reader as "sinä" and about itself as "me".
 
 ## Titles
 
@@ -32,9 +30,7 @@ Service names follow the same rule: Operational Support, not Functional Support,
 
 ## Logo
 
-- `assets/logo.svg`: blue mark `#0421D5` and black wordmark "Gapps", 131×32.
-- `assets/logo-white.svg`: all white, for blue or dark backgrounds.
-- Never recolour, stretch, rotate or add effects to the logo.
+The logo in `assets/logo.svg` has a blue mark `#0421D5` and the black wordmark "Gapps" and is 131×32. The all-white `assets/logo-white.svg` goes on blue or dark backgrounds. Never recolour, stretch or rotate the logo or add effects to it.
 
 ## Colours
 
@@ -54,11 +50,8 @@ The hero uses a strong yellow photo background with a white pattern. Its exact v
 
 ## Typography
 
-- Inter for everything, weights 400, 500, 600, 700 and 800.
-- Headings in weight 800, body in 400, buttons in 600.
-- Large, airy body text: 25 px with 1.4 line height on the web page.
+Inter is used for everything, in weights 400, 500, 600, 700 and 800. Headings are set in 800, body text in 400 and buttons in 600. Body text on the web page is large and airy, 25 px with a line height of 1.4.
 
 ## Imagery
 
-- Real people at work, cropped close, with a bold coloured background.
-- Customer stories with the person's name and title.
+Images show real people at work, cropped close against a bold coloured background. Customer stories always carry the person's name and title.
