@@ -1,4 +1,4 @@
-# brand-book
+# Brand Book, B.B.O.O.K
 Gapps brand and style library for language models and web development: tone of voice, vocabulary CSV, design tokens as CSS, logos and a Python text checker.
 
 ## Skill
