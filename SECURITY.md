@@ -16,6 +16,19 @@ Every source is verified before use, so that a tampered download or a swapped re
 
 `.github/workflows/update.yml` runs on Wednesday and only opens a pull request, with a GitHub App token so that the required checks run on it like on any other pull request. It enables auto-merge only when every step passed, and opens an issue with a log excerpt when one failed. Nothing is published without the required checks and a tag, and a tag is created only after a human approves the release review on Thursday in the protected environment `release`. The release workflow then requires the tagged commit to be on `main`, rebuilds every binary, requires it to be identical to the committed file and to `SHA256SUMS`, runs the tests and records build provenance as GitHub artifact attestations.
 
+## Release management decisions
+
+Each decision has its reason. [The CI path](docs/paths/ci.md) describes the workflows.
+
+1. Release cadence. Upstream projects release on Tuesday in California time, the automation updates and tests on Wednesday at 03:00 UTC, and a human reads the results and approves publishing on Thursday in the environment `release`. Everything updates to the latest automatically, because a fix reaches a binary only through a rebuild, and nothing is published when it does not build or has an error, a vulnerability or a warning.
+2. Updater ownership. Dependabot owns the Go modules and the GitHub Actions. `update.yml` owns Go, zig, PCRE2 and musl. Neither bumps what the other owns, so no line has two owners. A new major module path is only reported in the update pull request and changed by a person.
+3. Findings policy. Every scanner finding fails the check, warnings included. The one exception is an OSV or NVD entry whose affected functions are only `pcre2_*_16` or `pcre2_*_32`, which is not applicable because the build compiles `PCRE2_CODE_UNIT_WIDTH=8` only. Every other finding fails.
+4. Repository split. The Go source and CI live in the private repository Gapps-Oy/regexp-checker, which builds, tests, scans and checks reproducibility and, after the Thursday approval, opens a pull request here with `gapps-brand/bin/*` and `SHA256SUMS`. This repository keeps attestation and release, because artifact attestations in private repositories need GitHub Enterprise Cloud and Gapps has GitHub Team.
+5. Public logs. Logs, issues and deployment history here are public, so they hold no personal data, names, keys, secrets or infrastructure markings. The logs of regexp-checker are private.
+6. Pinned signing keys. Go, PCRE2 and zig downloads need a signature by a pinned key. The Go key and the PCRE2 key are files in `go/` with fingerprints fixed in `go/update-versions.sh`, and the zig minisign key is the `ZIG_PUBKEY` variable of `update.yml`. A key is rotated only in a pull request that changes the key and its pin together and is reviewed by the code owners, so that no automation chooses who may sign.
+7. Semver. Update pull requests bump the patch number and own changes bump the minor number.
+8. Required checks and secrets. The checks required on `main` are Brand book style, User paths on each of the six binaries, Binaries match their checksums, CodeQL go, CodeQL c-cpp, C library vulnerabilities, Go vulnerabilities in the binaries, Workflow security and Shell scripts. The secrets are `UPDATE_APP_CLIENT_ID`, `UPDATE_APP_PRIVATE_KEY` and `NVD_API_KEY`.
+
 ## JIT and executable memory
 
 On Linux and macOS the checker compiles each pattern to machine code with the PCRE2 JIT, which needs executable memory. When the system refuses it, the pattern runs in the PCRE2 interpreter with the same limits and the same output. `NO_JIT=1` forces the interpreter. The Windows binaries use regexp2, which needs no executable memory, because Arbitrary Code Guard and endpoint protection on Windows can block a JIT.
