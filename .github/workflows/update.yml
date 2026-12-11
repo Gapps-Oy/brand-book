@@ -1,0 +1,85 @@
+name: Update dependencies
+
+# Weekly: the latest Go toolchain, zig and PCRE2, verified by checksum and signature, and the
+# latest Go modules. Opens or updates one pull request from auto/update; nothing merges or
+# publishes by itself. Go modules and actions are Dependabot's; this workflow owns the Go
+# toolchain, zig and PCRE2, and neither bumps the other's.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # zig's minisign public key from https://ziglang.org/download/
+  ZIG_PUBKEY: RWSGOq2NVecA2UPNdBUZykf1CCb147pkmdtYxgb3Ti+JO/wCYvhbAb/U
+
+jobs:
+  update:
+    name: Update the toolchain and PCRE2
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install minisign
+        run: sudo apt-get update -q && sudo apt-get install -yq minisign
+      - name: Find, verify and record the latest Go, zig and PCRE2
+        run: go/update-versions.sh "$RUNNER_TEMP/update"
+      - name: Install the recorded Go and zig
+        run: go/install-tools.sh "$RUNNER_TEMP/tools"
+      - name: Update the Go modules and set the go directive
+        working-directory: go
+        run: |
+          . ./versions.env
+          go mod edit -go="$GO_VERSION"
+          go get -u ./...
+          go mod tidy
+      - name: Build every binary with C warnings as errors
+        run: ./go/build.sh
+      - name: Vet, test and scan both engines
+        working-directory: go
+        env:
+          CGO_CFLAGS: -O2
+          CC: zig cc
+        run: |
+          go vet ./...
+          go vet -tags regexp2 ./...
+          GOOS=windows CGO_ENABLED=0 go vet ./...
+          go test ./...
+          go test -tags regexp2 ./...
+          go tool govulncheck ./...
+          GOOS=windows CGO_ENABLED=0 "$(go tool -n govulncheck)" ./...
+      - name: Run the user path cases with the JIT and with the interpreter
+        run: |
+          testdata/run.sh gapps-brand/bin/check-linux-amd64
+          NO_JIT=1 testdata/run.sh gapps-brand/bin/check-linux-amd64
+      - name: Open or update the pull request and run the required checks on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "Everything is up to date."
+            exit 0
+          fi
+          . go/versions.env
+          title="Update to Go $GO_VERSION, zig $ZIG_VERSION and PCRE2 $PCRE2_VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C auto/update
+          git add -A go gapps-brand/bin
+          git commit -q -m "$title"
+          git push -f origin auto/update
+          if [ -z "$(gh pr list --head auto/update --state open --json number -q '.[].number')" ]; then
+            gh pr create --head auto/update --title "$title" --body "Automatic weekly update from update.yml. Review the diff of go/pcre2, go/versions.env and go/go.mod before approving."
+          else
+            gh pr edit auto/update --title "$title"
+          fi
+          # A pull request opened with GITHUB_TOKEN starts no workflows, so the required
+          # checks are dispatched on the branch; they report on its head commit.
+          gh workflow run binaries.yml --ref auto/update

@@ -7,3 +7,15 @@ The maintainers of this repository at Gapps handle the reports. They acknowledge
 If a report concerns a suspected leak of confidential information or an incident at Gapps, it is also passed at once to the CEO or Legal Lead and the Security Team, as CONTRIBUTING.md requires.
 
 Only the latest release and the main branch are supported.
+
+## Supply chain
+
+The binaries are built from this repository with the Go toolchain, zig as the C compiler and linker for Linux and macOS, PCRE2 with its JIT compiler sljit, and the Go module regexp2 for Windows. `go/versions.env` pins the versions of Go, zig and PCRE2.
+
+Each part is verified before use. Go modules are checked against `go/go.sum` and the Go checksum database. The Go and zig downloads are checked against the SHA-256 in `go/versions.env`. The update workflow accepts a zig release only with a valid minisign signature by the zig key pinned in `.github/workflows/update.yml`, and a PCRE2 release only with a valid signature by the maintainer key with fingerprint A95536204A3BB489715231282A98E77EB6F24CA8, kept in `go/pcre2-signing-key.asc` as the PCRE2 repository's security policy names it. GitHub Actions are pinned by commit SHA. govulncheck scans the module for both engines in every pull request.
+
+`.github/workflows/update.yml` only opens a pull request. Nothing is published without the required checks, an approval by a maintainer and a tag. On a tag, the release workflow rebuilds every binary, requires it to be identical to the committed file and to `SHA256SUMS`, runs the tests and records build provenance as GitHub artifact attestations.
+
+## JIT and executable memory
+
+On Linux and macOS the checker compiles each pattern to machine code with the PCRE2 JIT, which needs executable memory. When the system refuses it, the pattern runs in the PCRE2 interpreter with the same limits and the same output. `NO_JIT=1` forces the interpreter. The Windows binaries use regexp2, which needs no executable memory, because Arbitrary Code Guard and endpoint protection on Windows can block a JIT.

@@ -14,10 +14,10 @@ jobs:
     name: Brand book style
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the repository's own Markdown with the Linux binary
         run: |
-          git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' ':!:testdata' > files.txt
+          git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' ':!:testdata' ':!:go/pcre2' > files.txt
           xargs ./gapps-brand/bin/check-linux-amd64 < files.txt
 
   paths:
@@ -40,19 +40,22 @@ jobs:
             binary: check-darwin-amd64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Run one case per user path and compare with testdata/expected
         shell: bash
         run: testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
+      - name: Run the same cases with the PCRE2 interpreter instead of the JIT
+        if: ${{ !startsWith(matrix.runner, 'windows') }}
+        shell: bash
+        run: NO_JIT=1 testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
 
   reproducible:
     name: Binaries match the source
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go and zig from go/versions.env
+        run: go/install-tools.sh "$RUNNER_TEMP/tools"
       - name: Rebuild every binary and require the committed files to be identical
         run: |
           ./go/build.sh
@@ -63,13 +66,25 @@ jobs:
     name: Go vulnerabilities and tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-      - name: Scan the Go module
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go and zig from go/versions.env
+        run: go/install-tools.sh "$RUNNER_TEMP/tools"
+      - name: Scan the Go module for both engines
         working-directory: go
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-      - name: Run the Go tests
+        env:
+          CGO_CFLAGS: -O2
+          CC: zig cc
+        run: |
+          go tool govulncheck ./...
+          GOOS=windows CGO_ENABLED=0 "$(go tool -n govulncheck)" ./...
+      - name: Vet and test both engines
         working-directory: go
-        run: go test ./...
+        env:
+          CGO_CFLAGS: -O2
+          CC: zig cc
+        run: |
+          go vet ./...
+          go vet -tags regexp2 ./...
+          GOOS=windows CGO_ENABLED=0 go vet ./...
+          go test ./...
+          go test -tags regexp2 ./...

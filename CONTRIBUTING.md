@@ -55,6 +55,26 @@ issue or in the pull request description.
 4. Another maintainer reviews it for purpose, correctness, readability and
    the rules in this guide. Authors cannot approve their own changes.
 
+## Building the checker
+
+The checker needs Go in the version of `go/versions.env` and, for the Linux
+and macOS binaries, zig in its version as the C compiler. `go/build.sh`
+builds all six binaries into `gapps-brand/bin` with `SHA256SUMS`. Commit
+the binaries it builds: CI rebuilds them and fails unless they are
+identical. A C compiler warning fails the build.
+
+Test a change in `go/` with `go vet ./...` and `go test ./...`, the same
+two with `-tags regexp2` for the Windows engine, and
+`testdata/run.sh gapps-brand/bin/check-<os>-<cpu>` with and without
+`NO_JIT=1`. Building with `-tags regexp2` also gives a local binary with
+the Windows engine for `testdata/run.sh`.
+
+Never edit `go/pcre2` by hand. Only `go/update-pcre2.sh` replaces it, from
+a signed PCRE2 release. The weekly workflow `update.yml` opens a pull
+request from `auto/update` with new Go, zig and PCRE2 versions and Go
+modules. A maintainer reviews its diff and approves it after the required
+checks pass, like any other change.
+
 These steps follow the
 [Gapps software development process](https://github.com/Gapps-Oy/license-templates/blob/main/DEVELOPMENT-PROCESS.md).
 

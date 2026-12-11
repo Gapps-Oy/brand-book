@@ -1,10 +1,20 @@
+# Dependabot owns the Go modules in go/go.mod (regexp2 for Windows and the govulncheck tool)
+# and the SHA-pinned GitHub Actions. .github/workflows/update.yml owns the Go toolchain (the
+# go directive and go/versions.env), zig and PCRE2, which Dependabot cannot update. go.mod has
+# no toolchain line, and neither updater bumps what the other owns.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /go
     schedule:
       interval: weekly
+    groups:
+      go-modules:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

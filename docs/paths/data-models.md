@@ -14,6 +14,10 @@ The checked files are read as UTF-8 text. Line ends are normalised as Python doe
 
 The text can also come from stdin, under the file name `<stdin>`.
 
+Every pattern goes through one regex layer with two engines. The Linux and macOS binaries link PCRE2 and compile each pattern to machine code with its JIT. When the system refuses executable memory, as SELinux or a hardened runtime can, the pattern stays with the PCRE2 interpreter, which gives the same matches under the same limits. The Windows binaries use the pure Go engine regexp2, because Arbitrary Code Guard and endpoint protection products on Windows can block the memory a JIT needs. `testdata/expected` is the specification for both engines, and their output must be byte for byte the same.
+
+Two environment variables exist for tests. `NO_JIT=1` makes every pattern interpreter-only, as a refused JIT would, and Windows ignores it. `NO_PREFILTER=1` turns off every prefilter and the vocabulary gate, so that each line is tried.
+
 `rule` is one row of either CSV. It keeps the identifier, message, suggestion and severity, whether it comes from the vocabulary, up to four compiled patterns, whether the pattern has an `osuma` group, whether it can run over a whole file, an optional quick test that skips lines the pattern cannot match and, for an `oikea_muoto` row, the pattern that `--fix` replaces with the suggestion. The four patterns cover Python-faithful or native word classes and the Finnish or default heading variant, and each is compiled on first use by `lazyRe`.
 
 `vocabSet` holds all vocabulary rules as one combined pattern, plus the four-letter prefixes that a line must contain before the pattern is tried.
@@ -28,4 +32,4 @@ The text can also come from stdin, under the file name `<stdin>`.
 
 With `--fix` the fixed text is written back to the file, or to stdout when it came from stdin, and the findings then go to stderr. On Windows all output uses CRLF line ends, as Python's text mode does.
 
-The exit code is 0 when no finding has the severity `virhe`, 1 when at least one does and 2 when a file or a rule cannot be read or a rule took longer than one second on a line. A rule that times out is skipped on that line, named on stderr with the file and line, and the rest is still checked.
+The exit code is 0 when no finding has the severity `virhe`, 1 when at least one does and 2 when a file or a rule cannot be read or a rule was too slow on a line. Too slow means the PCRE2 match or depth limit of 20 million steps on Linux and macOS and one second of clock time on Windows. A rule that is too slow is skipped on that line and named on stderr with the file and line, and the rest is still checked.

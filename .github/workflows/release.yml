@@ -5,25 +5,51 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
-  release:
-    name: Build, attest and publish the binaries
+  verify:
+    name: Rebuild and test the tagged source
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go and zig from go/versions.env
+        run: go/install-tools.sh "$RUNNER_TEMP/tools"
       - name: Build every binary and require it to match the committed one
         run: |
           ./go/build.sh
           git diff --exit-code --stat gapps-brand/bin
+          cd gapps-brand/bin && sha256sum -c SHA256SUMS
+      - name: Vet, test and scan both engines
+        working-directory: go
+        env:
+          CGO_CFLAGS: -O2
+          CC: zig cc
+        run: |
+          go vet ./...
+          go vet -tags regexp2 ./...
+          GOOS=windows CGO_ENABLED=0 go vet ./...
+          go test ./...
+          go test -tags regexp2 ./...
+          go tool govulncheck ./...
+          GOOS=windows CGO_ENABLED=0 "$(go tool -n govulncheck)" ./...
+      - name: Run the user path cases with the JIT and with the interpreter
+        run: |
+          testdata/run.sh gapps-brand/bin/check-linux-amd64
+          NO_JIT=1 testdata/run.sh gapps-brand/bin/check-linux-amd64
+
+  release:
+    name: Build, attest and publish the binaries
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Record where each binary was built
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: gapps-brand/bin/check-*
       - name: Publish the binaries and checksums as release assets

@@ -18,4 +18,6 @@ The input is the person's text files and the two CSV files. The output is the `f
 
 ## When it fails
 
+The exit code is 0 when no finding is a `virhe`, 1 when at least one is, and 2 when a file or the rules cannot be read or a rule was too slow on a line. A slow rule is named on stderr and skipped on that line only.
+
 When the skill was downloaded through a browser as an archive, macOS Gatekeeper or Windows SmartScreen may refuse the unsigned binary. A clone made with git is not marked as downloaded. The person then allows the binary in the system settings, or clones the repository with git.
