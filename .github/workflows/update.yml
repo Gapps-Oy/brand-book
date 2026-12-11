@@ -1,7 +1,6 @@
 name: Update dependencies
 
-# Weekly: the latest Go toolchain, zig and PCRE2, verified by checksum and signature, and the
-# latest Go modules. Opens or updates one pull request from auto/update; nothing merges or
+# Weekly: the latest Go toolchain, zig and PCRE2, verified by checksum and signature. Opens or updates one pull request from auto/update; nothing merges or
 # publishes by itself. Go modules and actions are Dependabot's; this workflow owns the Go
 # toolchain, zig and PCRE2, and neither bumps the other's.
 
@@ -33,12 +32,11 @@ jobs:
         run: go/update-versions.sh "$RUNNER_TEMP/update"
       - name: Install the recorded Go and zig
         run: go/install-tools.sh "$RUNNER_TEMP/tools"
-      - name: Update the Go modules and set the go directive
+      - name: Set the go directive to the recorded toolchain
         working-directory: go
         run: |
           . ./versions.env
           go mod edit -go="$GO_VERSION"
-          go get -u ./...
           go mod tidy
       - name: Build every binary with C warnings as errors
         run: ./go/build.sh
