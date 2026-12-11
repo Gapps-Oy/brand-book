@@ -1,8 +1,4 @@
-# Changes to the pipeline, the build scripts, the pinned versions and the signing keys need a
-# review by the maintainers. The team @Gapps-Oy/brand-book-maintainers must exist in the
-# organisation and have write access to this repository.
+# Changes to the pipeline need a review by the maintainers. The
+# team @Gapps-Oy/brand-book-maintainers must exist in the organisation and have write access
+# to this repository.
 /.github/ @Gapps-Oy/brand-book-maintainers
-/go/pcre2* @Gapps-Oy/brand-book-maintainers
-/go/*.sh @Gapps-Oy/brand-book-maintainers
-/go/versions.env @Gapps-Oy/brand-book-maintainers
-/go/*-signing-key.asc @Gapps-Oy/brand-book-maintainers

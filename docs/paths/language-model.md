@@ -28,7 +28,7 @@ flowchart TD
 
 ## Data models
 
-The input is the draft file and the two CSV files of the skill. The output the model acts on is the `finding` array, mainly `line`, `column`, `match`, `message` and `suggestion`. See [data models](data-models.md).
+The input is the draft file and the two CSV files of the skill. The output the model acts on is the `finding` array, mainly `line`, `column`, `match`, `message` and `suggestion`.
 
 ## When it fails
 

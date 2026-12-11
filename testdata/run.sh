@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs one case per user path with the given checker binary and compares the
-# output with testdata/expected. With --update it writes the expected output instead.
+# Runs the cases that depend on the Gapps vocabulary with the given published checker binary
+# and compares the output with testdata/expected. The cases of the engine itself, such as a
+# missing rules folder or a rule that is too slow, are tested in regexp-checker. With --update it writes the expected output instead.
 # Usage: testdata/run.sh BINARY [--update]
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -28,11 +29,6 @@ run llm-fix-stdin "$bin" --fix < "$draft"
 # Person in a terminal: findings as text lines.
 run terminal "$bin" "$draft"
 run terminal-stdin "$bin" < "$draft"
-# Failure: the rules folder is missing.
-run missing-rules "$bin" --rules testdata/cases "$draft"
-rm "$out/missing-rules.stderr"
-# Failure: a rule takes too long on one line, the rest is still checked.
-run timeout "$bin" --rules testdata/rules-timeout testdata/cases/timeout.md
 # The PCRE2 interpreter, which also runs when the system refuses JIT memory, gives the same
 # findings as the JIT. Windows ignores NO_JIT. Compared with the llm-json expected output.
 NO_JIT=1 run nojit-json "$bin" --json "$draft"

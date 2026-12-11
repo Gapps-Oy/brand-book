@@ -4,7 +4,7 @@
 
 The promise is "Ihmiskeskeistä techiä". Gapps makes work smooth and secure, with people first.
 
-People come before technology. Everything starts from the person, and the aim is joy in new ways of working. Gapps builds a culture of development by planting the seed of a culture of smoothness and developing daily processes together with the customer. Change is never finished, so change management is a shared journey rather than a project.
+People come before technology. Everything starts from the person, and the aim is joy in new ways of working. Gapps builds a culture of development by planting the seed of a culture of smoothness and developing daily processes together with the customer. Change is never finished, so leading change is a shared journey rather than a project.
 
 The site backs this with 15 years of experience, over 600 customers and the Google Cloud Partner of the Year 2025 award in Finland.
 
