@@ -91,6 +91,22 @@ Only the three crafted rules hung or crashed a checker. Neither Go nor Rust hit 
 
 The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds were later run in GitHub Actions and gave the same bytes as Python, findings, `--fix` and stdin included, before the Python checker was moved out.
 
+## Ideas taken from Vale
+
+The source of the Vale prose linter, which is MIT licensed and also runs on regexp2, was read for techniques the Go checker could adopt. Four variants were built on the current checker. Variant 1 to 3 adds an environment variable that turns every prefilter off for testing, replaces the per-prefix search of the vocabulary prefilter with one Aho-Corasick pass per line and derives prefilters from a pattern's required literals where no hand-written one exists. Variant 1 to 4 also converts each line to runes once instead of once per rule. Variant 1 to 3 and 5 also runs the rules of one file in parallel. Variant 1 to 3 and 6 also reports a rule that times out with its name, file and line and keeps checking the rest.
+
+All four gave byte for byte the same output as the current checker on the test files and on the 89 files of continuous-ops, with the prefilters on and off, and the same `--fix` and stdin output. No current rule got a derived prefilter, because the only rule without a hand-written one, the list rule, is built from character classes. Each time is the median of 20 round-robin rounds on one 8-core laptop.
+
+| Variant | continuous-ops, parallel | continuous-ops, one thread | One 1 MB file, parallel | One 1 MB file, one thread |
+|---|---|---|---|---|
+| Current | 69.0 ms | 208.4 ms | 176.0 ms | 177.6 ms |
+| 1 to 3 | 66.8 ms | 195.8 ms | 161.9 ms | 167.3 ms |
+| 1 to 4 | 61.4 ms | 194.0 ms | 160.1 ms | 163.3 ms |
+| 1 to 3 and 5 | 69.1 ms | 196.1 ms | 105.7 ms | 165.4 ms |
+| 1 to 3 and 6 | 66.8 ms | 196.4 ms | 161.6 ms | 166.3 ms |
+
+The Aho-Corasick gate saves about 6 percent on one thread. Converting lines to runes once saves another 5 ms on many files. Rules in parallel do nothing for many small files, because the files already fill the cores, but cut a single large file from 176 ms to 106 ms. Reporting timeouts per rule costs nothing, and on a crafted rule it printed the other findings and exited with code 2, where the current checker stops with no findings. The variants are in the private benchmark repository.
+
 ## Build and run the comparison
 
 The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform and fails unless all six give the same findings, fixed text and stdin output, line ends aside. Parity with Python is checked with `compare.py` in the benchmark repository before a change to `go/` is merged.
