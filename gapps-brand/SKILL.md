@@ -15,14 +15,14 @@ Source of every value is gappsgroup.com/fi as read on 2026-12-11.
 4. Run the checker on the finished text and fix every `virhe` line:
 
 ```bash
-python3 scripts/check_text.py draft.md
+python3 ~/.claude/skills/gapps-brand/scripts/check_text.py draft.md
 ```
 
-Use `--json` to read the result as data and `--fix` to apply the `oikea_muoto` replacements in place.
+Use `--json` to read the result as data. `--fix` applies the `oikea_muoto` replacements in place, or prints the fixed text when reading stdin. A line containing `check-text: ignore` is skipped.
 
 ## Building a web UI or layout
 
-1. Link or copy `styles/tokens.css`, then `styles/base.css` and `styles/components.css`.
+1. Link `styles/base.css`, which imports `tokens.css`, then `styles/components.css`.
 2. Use only the CSS variables in `tokens.css`. Never hard-code a colour, font or size.
 3. Use `assets/logo.svg` on light backgrounds and `assets/logo-white.svg` on blue or dark ones.
 4. Follow the logo and image rules in `references/brand.md`.
