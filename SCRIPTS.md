@@ -84,6 +84,8 @@ Java could ship as a jlink image or a GraalVM native image per platform, which w
 
 The six extra edge files came last and showed two differences. Python counts the separator `\x1f` as whitespace, so `\S` does not match it, while regexp2 and fancy-regex treat it as an ordinary character and reported a double space that Python does not. The shipped Go checker now rewrites `\s` and `\S` to Python's whitespace and gives the same findings on all seven inputs. The Rust fancy-regex variant was left as it is, because it is not used.
 
+After the choice, the shipped Go checker was hardened for an audit. Every pattern search now stops after one second and exits with code 2 and the line number, because a backtracking pattern can run for minutes on a crafted line. With the test rule `(a+)+$` on a line of 40 letters the old binary was still running after 30 seconds and the new one stopped in 1.1 seconds. The timeout costs nothing measurable, 53.3 ms against 52.6 ms on continuous-ops. The garbage collector, which had been turned off with a 2 GB memory limit, is back at the Go default. That made the parallel run 68.6 ms instead of 52.6 ms and cut peak memory from 52 MB to 21 MB on continuous-ops and from 39 MB to 17 MB on a 1 MB file. Single-threaded the difference was 215 ms against 206 ms. All runs were 20 round-robin rounds on the same M1 and gave the same 4 760 findings as Python.
+
 The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds have not been run.
 
 ## Build and run the comparison

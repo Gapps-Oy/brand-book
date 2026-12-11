@@ -8,10 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -22,6 +22,9 @@ const ignoreMarker = "check-text: ignore"
 const finnishHeading = `(?=#+\s.*[äöåÄÖÅ])`
 
 var severityMap = map[string]string{"erisnimi": "", "kielletty": "virhe", "oikea_muoto": "virhe", "vältä": "huomio"}
+
+// matchTimeout bounds one search of one pattern over one line or file.
+const matchTimeout = time.Second
 
 var maskRe = regexp2.MustCompile("`[^`\\n]+`|\\]\\([^)\\n]*\\)|<?https?://[^\\s>)]+>?|<!--.*?-->", regexp2.None)
 var langFi = regexp2.MustCompile(`^lang:\s*fi\s*$`, regexp2.Multiline)
@@ -180,6 +183,8 @@ func compileV(p string, opts regexp2.RegexOptions, py bool) *regexp2.Regexp {
 	if err != nil {
 		die(fmt.Errorf("pattern %q: %v", p, err))
 	}
+	// A backtracking pattern can run for minutes on a crafted line; stop it instead.
+	re.MatchTimeout = matchTimeout
 	return re
 }
 
@@ -523,7 +528,7 @@ func scan(re *regexp2.Regexp, lines []pline, cands []int, joined bool, emit func
 				m, err = re.FindNextMatch(m)
 			}
 			if err != nil {
-				die(err)
+				die(fmt.Errorf("a rule took longer than %v on line %d", matchTimeout, lines[li].no))
 			}
 		}
 		return
@@ -547,7 +552,7 @@ func scan(re *regexp2.Regexp, lines []pline, cands []int, joined bool, emit func
 		m, err = re.FindNextMatch(m)
 	}
 	if err != nil {
-		die(err)
+		die(fmt.Errorf("a rule took longer than %v on the file", matchTimeout))
 	}
 }
 
@@ -628,8 +633,8 @@ func check(name, text string, rules []rule, vs *vocabSet) []finding {
 }
 
 func main() {
-	debug.SetGCPercent(-1)
-	debug.SetMemoryLimit(2 << 30)
+	maskRe.MatchTimeout = matchTimeout
+	langFi.MatchTimeout = matchTimeout
 	args := os.Args[1:]
 	root := ""
 	asJSON := false
