@@ -3,7 +3,7 @@ Gapps brand and style library for language models and web development. It holds 
 
 ## Purpose
 
-The checker gives feedback on prose. A person or a language model writes a text, and the checker points out the words and punctuation that break the Gapps vocabulary and writing rules. The prose varies in quality and a language model writes much of it, so the aim is the best possible feedback and not so much identical output from every engine and platform. It is possible to ask the software only to analyse, or also fix on the fly. The tests compare only what the user paths describe, which is the finding with its line, column, severity, rule, matched text, message and suggestion, the fixed text of `--fix` and the exit code.
+The checker gives feedback on prose that a language model writes and whose quality varies. It points out the words and punctuation that break the Gapps vocabulary and writing rules. The aim is the best possible feedback and not so much identical output from every engine and platform. It is possible to ask the software only to analyse, or also fix on the fly. The tests compare only what the user paths describe, which is the finding with its line, column, severity, rule, matched text, message and suggestion, the fixed text of `--fix` and the exit code.
 
 ## Skill
 
