@@ -91,27 +91,6 @@ Only the three crafted rules hung or crashed a checker. Neither Go nor Rust hit 
 
 The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds were later run in GitHub Actions and gave the same bytes as Python, findings, `--fix` and stdin included, before the Python checker was moved out.
 
-## Vale with the same rules
-
-Vale is an open-source prose linter in Go under the MIT license. It also runs its rules on regexp2, so it was the closest existing tool. A script turned the vocabulary into two Vale substitution rules, one per severity, which Vale joins into one regex each, and every regex row into an existence rule. `\w` and `\b` were rewritten to Python's definition, because Vale runs regexp2 in RE2 mode, where `\w` is ASCII.
-
-Vale 3.30.0 was run on the 89 files of continuous-ops in two modes, and the Go checker gave 4 760 findings. In raw mode every rule runs on the raw file. In text mode the inline rules run on Vale's text scope, which skips code, and the rules tied to the start of a line run on the raw file with `\s` limited to one line. All variants were timed in turn over 15 rounds on one 8-core laptop under load.
-
-| Variant | Same as Go | Go only | Vale only | Median |
-|---|---|---|---|---|
-| Go checker, parallel | 4 760 | 0 | 0 | 75 ms |
-| Go checker, one thread | 4 760 | 0 | 0 | 233 ms |
-| Vale, raw mode | 4 117 | 643 | 3 383 | 344 ms |
-| Vale, text mode | 4 719 | 41 | 1 201 | 498 ms |
-
-Peak memory was 64 MB for Vale and about 20 MB for Go. In raw mode Vale also checks code, comments and frontmatter, and a match can cross a line end, so a list or heading match starts on the line before.
-
-None of the 1 201 extra findings in text mode is a problem the Go checker missed. 713 are in frontmatter and 80 in code blocks, almost all of them the list rule on YAML lists and code, because the line rules had to stay on the raw file. 239 are in table rows, which the Go checker skips by design, among them 103 vocabulary terms. 14 are in link texts, where Vale strips the link and leaves a space before the punctuation that follows. The remaining 155 are in prose. Vale's text scope removes Markdown markup, so `**Note:** the` becomes `Note: the` and matches the colon rule at column 1. The repeated word rule reported `is is` inside `this is` 49 times, which the pattern does not allow, and the cause was not traced.
-
-The 41 findings only Go reports are the 19 Finnish heading findings, because Vale cannot report the `osuma` group and marks the start of the heading, plus findings next to inline code and frontmatter edges. Vale has no option that rewrites files, so `--fix` would be lost, and a joined vocabulary rule can only show the matched and suggested form, so the explanation of each term would be lost too.
-
-Vale is six times as slow as the parallel Go checker and twice as slow as Go on one thread. It would replace a checker that already gives exactly the intended findings with one that needs workarounds and still adds false findings, so the Go checker stays. The generator and the comparison script are in the private benchmark repository.
-
 ## Build and run the comparison
 
 The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform and fails unless all six give the same findings, fixed text and stdin output, line ends aside. Parity with Python is checked with `compare.py` in the benchmark repository before a change to `go/` is merged.
