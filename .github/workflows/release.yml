@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    name: Build, attest and publish the binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+      - name: Build every binary and require it to match the committed one
+        run: |
+          ./go/build.sh
+          git diff --exit-code --stat gapps-brand/bin
+      - name: Record where each binary was built
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: gapps-brand/bin/check-*
+      - name: Publish the binaries and checksums as release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" gapps-brand/bin/check-* gapps-brand/bin/SHA256SUMS --title "$GITHUB_REF_NAME" --generate-notes

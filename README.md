@@ -20,3 +20,5 @@ python3 gapps-brand/scripts/check_text.py draft.md
 The checker, its speed against Go and Rust ports and the test results are described in [SCRIPTS.md](SCRIPTS.md).
 
 The user paths of the checker and its data models are described in [docs/paths](docs/paths/data-models.md): [language model](docs/paths/language-model.md), [terminal](docs/paths/terminal.md) and [CI](docs/paths/ci.md).
+
+Security reports go through [SECURITY.md](SECURITY.md).
