@@ -1,0 +1,4 @@
+testdata/** -text
+*.sh text eol=lf
+*.env text eol=lf
+gapps-brand/bin/** binary

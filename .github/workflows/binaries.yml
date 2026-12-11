@@ -1,0 +1,65 @@
+name: Checker binaries
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    name: Brand book style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the repository's own Markdown with the Linux binary
+        run: |
+          git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' ':!:testdata' > files.txt
+          xargs ./gapps-brand/bin/check-linux-amd64 < files.txt
+
+  paths:
+    name: User paths on ${{ matrix.binary }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            binary: check-windows-amd64.exe
+          - runner: windows-11-arm
+            binary: check-windows-arm64.exe
+          - runner: ubuntu-latest
+            binary: check-linux-amd64
+          - runner: ubuntu-24.04-arm
+            binary: check-linux-arm64
+          - runner: macos-latest
+            binary: check-darwin-arm64
+          - runner: macos-15-intel
+            binary: check-darwin-amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run one case per user path and compare with testdata/expected
+        shell: bash
+        run: testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
+      - name: Run the same cases with the PCRE2 interpreter instead of the JIT
+        if: ${{ !startsWith(matrix.runner, 'windows') }}
+        shell: bash
+        run: NO_JIT=1 testdata/run.sh "gapps-brand/bin/${{ matrix.binary }}"
+
+  checksums:
+    name: Binaries match their checksums
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify every binary against SHA256SUMS
+        working-directory: gapps-brand/bin
+        run: sha256sum -c SHA256SUMS

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+target/
+# go build run in go/ without -o
+go/checkgo
+go/checkgo.exe
