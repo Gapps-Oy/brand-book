@@ -49,7 +49,7 @@ issue or in the pull request description.
 
 1. Create a branch from `main`.
 2. Make the change and add automated tests for its acceptance criteria.
-   Run the tests with `testdata/run.sh gapps-brand/bin/check-<os>-<cpu>`, and check the text with
+   Run the tests with `cd testdata && BINARY=../gapps-brand/bin/check-<os>-<cpu> go test -count=1 ./...`, and check the text with
    `gapps-brand/bin/check-<os>-<cpu> gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
 3. Open a pull request that states what the change does and why, and that
    contains the specification or links to the issue that holds it.
@@ -64,7 +64,7 @@ repository only through the pull request that regexp-checker opens after its tes
 Do not edit them by hand.
 
 `testdata/expected` is the specification of the data model of the checker's output with the Gapps vocabulary, which is the fields of each finding, the fixed text and the exit code. Change it only with
-`testdata/run.sh gapps-brand/bin/check-<os>-<cpu> --update`, and judge from the pull
+`cd testdata && UPDATE_EXPECTED=1 BINARY=../gapps-brand/bin/check-<os>-<cpu> go test -count=1 ./...`, and judge from the pull
 request diff of `testdata/expected` whether each new, changed or lost finding is right.
 
 Dependabot opens the pull requests for the actions. A maintainer reviews the
