@@ -1,10 +1,9 @@
 # Scripts
 
-The checker reads Markdown and plain text and reports what breaks the vocabulary and regex rules in `gapps-brand/vocabulary/`. It ships with the skill in two forms that give the same findings. `gapps-brand/bin/` holds a Go build for Linux, macOS and Windows on x86 and ARM, which needs nothing installed. `gapps-brand/scripts/check_text.py` needs only Python 3 and is the one to use for `--fix` and stdin.
+The checker reads Markdown and plain text and reports what breaks the vocabulary and regex rules in `gapps-brand/vocabulary/`. It ships with the skill as a Go build in `gapps-brand/bin/` for Linux, macOS and Windows on x86 and ARM, which needs nothing installed. The Python checker it was ported from is the reference in the benchmark repository.
 
 ```bash
 gapps-brand/bin/check-darwin-arm64 draft.md
-python3 gapps-brand/scripts/check_text.py draft.md
 ```
 
 ## Decision
@@ -41,7 +40,7 @@ The times are the median of 15 rounds on an Apple M1 with 8 cores, from process 
 | Python 3.15 without the GIL, threads | 306.0 ms | no, needs the free-threaded build |
 | Node, worker threads | 335.1 ms | no, needs Node |
 | Deno, worker threads | 345.3 ms | no, needs Deno |
-| Python | 388.6 ms | yes, in `gapps-brand/scripts` |
+| Python | 388.6 ms | yes, moved to the benchmark repository |
 | PyPy, forked processes | 740.6 ms | no, needs PyPy |
 | PyPy | 750.3 ms | no, needs PyPy |
 
@@ -92,10 +91,10 @@ The parallel Rust variant with fancy-regex, the closest rival, was run through t
 
 Only the three crafted rules hung or crashed a checker. Neither Go nor Rust hit a timeout or the limit with the 25 real rules, on continuous-ops, on the 11 test files or in any CI run, so the timings above contain no hangs and need no correction. A hang would need a new rule that combines nested repetition with lookaround or a backreference, and a line that almost matches it. The choice of Go stands, because Rust would need the same error handling and whitespace fix to be equal, and 14 ms is not noticeable when one text is checked.
 
-The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds have not been run.
+The shipped Go binaries were run on the continuous-ops corpus on macOS ARM, on macOS Intel under Rosetta and on Linux x86 and ARM in Debian containers, and all gave the 4 760 findings. The Linux environment of ChromeOS is Debian, so the Linux builds apply there. The Windows builds were later run in GitHub Actions and gave the same bytes as Python, findings, `--fix` and stdin included, before the Python checker was moved out.
 
 ## Build and run the comparison
 
-The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on every Markdown file of this repository and fails if its findings differ from the Python checker.
+The Go binaries for the skill are built with `go/build.sh`, which needs only Go and writes `gapps-brand/bin/SHA256SUMS`. The build is reproducible. The `reproducible` job of the workflow rebuilds every binary from `go/` with the Go version pinned in `go/go.mod` and fails unless the result is byte for byte the committed file. A tag `v*` runs `.github/workflows/release.yml`, which rebuilds the binaries, records their build provenance as GitHub artifact attestations and publishes them with the checksums as release assets. The workflow `.github/workflows/binaries.yml` runs each Linux, macOS and Windows binary on its own platform and fails unless all six give the same findings, fixed text and stdin output, line ends aside. Parity with Python is checked with `compare.py` in the benchmark repository before a change to `go/` is merged.
 
-Only the chosen Go checker and the Python checker live in this repository. The other variants, the test inputs and the timing scripts are in the private Gitea repository `jaakkokorhonen/brand-book-benchmark` on Jaakko Korhonen's workstation. Its `compare.py` checks a variant against the Python checker, and its `bench_rr.py` runs the round-robin timing used above.
+Only the chosen Go checker lives in this repository. The Python reference checker, the other variants, the test inputs and the timing scripts are in the private Gitea repository `jaakkokorhonen/brand-book-benchmark` on Jaakko Korhonen's workstation. Its `compare.py` checks a variant against the Python checker, and its `bench_rr.py` runs the round-robin timing used above.

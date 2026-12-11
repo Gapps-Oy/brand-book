@@ -12,7 +12,7 @@ The model saves the draft as a file and runs the binary for its platform from th
 
 It reads the JSON array of findings. For each `virhe` it rewrites the text at the given line and column, using `suggestion` when there is one. A `huomio` is weighed and either fixed or left with a reason. It runs the checker again until the exit code is 0.
 
-To have the `oikea_muoto` replacements applied for it, the model adds `--fix`, which rewrites the file in place, or pipes the text in on stdin and gets the fixed text on stdout and the findings on stderr. When the platform has no binary, it runs `scripts/check_text.py` with the same options instead.
+To have the `oikea_muoto` replacements applied for it, the model adds `--fix`, which rewrites the file in place, or pipes the text in on stdin and gets the fixed text on stdout and the findings on stderr.
 
 ## Data models
 

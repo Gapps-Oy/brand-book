@@ -483,7 +483,7 @@ func proseLines(text string) ([]pline, bool) {
 	return out, ex
 }
 
-// fix applies the oikea_muoto replacements in prose only, as check_text.py does.
+// fix applies the oikea_muoto replacements in prose only, as the Python reference does.
 func fix(text string, rules []rule) string {
 	lines := strings.Split(text, "\n")
 	pls, _ := proseLines(text)

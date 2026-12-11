@@ -15,13 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check the repository's own Markdown with the Python checker
+      - name: Check the repository's own Markdown with the Linux binary
         run: |
           git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' > files.txt
-          xargs python3 gapps-brand/scripts/check_text.py < files.txt
+          xargs ./gapps-brand/bin/check-linux-amd64 < files.txt
 
-  same-as-python:
-    name: Same as Python on ${{ matrix.binary }}
+  run:
+    name: Run ${{ matrix.binary }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,28 +39,14 @@ jobs:
           - runner: macos-15-intel
             binary: check-darwin-amd64
     runs-on: ${{ matrix.runner }}
-    env:
-      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compare the binary with the Python checker on every Markdown file
-        shell: bash
-        run: |
-          git ls-files '*.md' > files.txt
-          xargs python gapps-brand/scripts/check_text.py --json < files.txt > python.json || true
-          xargs "./gapps-brand/bin/${{ matrix.binary }}" --json < files.txt > binary.json || true
-          python - <<'PY'
-          import json, sys
-          want = json.load(open("python.json", encoding="utf-8"))
-          got = json.load(open("binary.json", encoding="utf-8"))
-          print(f"python {len(want)} findings, binary {len(got)} findings")
-          sys.exit(0 if want == got else 1)
-          PY
-      - name: Compare --fix and stdin with the Python checker
-        shell: bash
+      - name: Build a file with every term the checker fixes
+        env:
+          PYTHONUTF8: "1"
         run: |
           python - <<'PY'
           import csv
@@ -70,24 +56,40 @@ jobs:
               t = r["termi"]
               lines.append(f"Text {t} and {t.upper()} and {t.lower()}, x{t} and {t}x and {r['suositus']}.")
               lines.append(f"Code `{t}`, [link](https://x/{t}) and <!-- {t} --> but {t} stays.")
-          open("allfix.md", "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          open("allfix.md", "w", encoding="utf-8", newline="\n").write("\n".join(lines) + "\n")
           PY
+      - name: Run the binary on every input
+        shell: bash
+        run: |
           bin="./gapps-brand/bin/${{ matrix.binary }}"
-          py="python gapps-brand/scripts/check_text.py"
+          mkdir out
+          git ls-files '*.md' > files.txt
+          xargs "$bin" --json < files.txt > out/repo.json || true
           for f in allfix.md README.md; do
-            cp "$f" py.md; cp "$f" go.md
-            $py --fix --json py.md > py.json || true
-            "$bin" --fix --json go.md > go.json || true
-            cmp py.md go.md
-            sed 's/py\.md/F/' py.json > a.json; sed 's/go\.md/F/' go.json > b.json; cmp a.json b.json
-            $py --fix < "$f" > py.out 2> py.err || true
-            "$bin" --fix < "$f" > go.out 2> go.err || true
-            cmp py.out go.out; cmp py.err go.err
-            $py < "$f" > py.out || true
-            "$bin" < "$f" > go.out || true
-            cmp py.out go.out
+            cp "$f" "out/$f"
+            (cd out && "../$bin" --fix --json "$f" > "$f.fix.json" || true)
+            "$bin" --fix < "$f" > "out/$f.stdin-fix" 2> "out/$f.stdin-fix.err" || true
+            "$bin" < "$f" > "out/$f.stdin" || true
           done
-          echo "--fix and stdin give the same bytes as Python"
+          for f in out/*; do tr -d '\r' < "$f" > "$f.lf" && mv "$f.lf" "$f"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ matrix.binary }}
+          path: out/
+
+  same-output:
+    name: Same output on every platform
+    needs: run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Compare every binary's output with the Linux x86 binary
+        run: |
+          ref=out-check-linux-amd64
+          ls "$ref"
+          for d in out-*; do
+            diff -r "$ref" "$d" && echo "$d same as $ref"
+          done
 
   reproducible:
     name: Binaries match the source

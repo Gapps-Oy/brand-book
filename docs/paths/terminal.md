@@ -18,4 +18,4 @@ The input is the person's text files and the two CSV files. The output is the `f
 
 ## When it fails
 
-When the skill was downloaded through a browser as an archive, macOS Gatekeeper or Windows SmartScreen may refuse the unsigned binary. A clone made with git is not marked as downloaded. The person then allows the binary in the system settings or uses the Python checker.
+When the skill was downloaded through a browser as an archive, macOS Gatekeeper or Windows SmartScreen may refuse the unsigned binary. A clone made with git is not marked as downloaded. The person then allows the binary in the system settings, or clones the repository with git.

@@ -49,7 +49,7 @@ issue or in the pull request description.
 
 1. Create a branch from `main`.
 2. Make the change and add automated tests for its acceptance criteria.
-   Run the tests with `python3 gapps-brand/scripts/check_text.py gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
+   Run the tests with `gapps-brand/bin/check-<os>-<cpu> gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
 3. Open a pull request that states what the change does and why, and that
    contains the specification or links to the issue that holds it.
 4. Another maintainer reviews it for purpose, correctness, readability and
