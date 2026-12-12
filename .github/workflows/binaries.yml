@@ -1,0 +1,113 @@
+name: Checker binaries
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  style:
+    name: Brand book style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the repository's own Markdown with the Linux binary
+        run: |
+          git ls-files '*.md' ':!:LICENSE*' ':!:NOTICE.md' ':!:CONTRIBUTING.md' ':!:testdata' > files.txt
+          xargs ./gapps-brand/bin/check-linux-amd64 < files.txt
+
+  paths:
+    name: User paths on ${{ matrix.binary }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            binary: check-windows-amd64.exe
+          - runner: windows-11-arm
+            binary: check-windows-arm64.exe
+          - runner: ubuntu-latest
+            binary: check-linux-amd64
+          - runner: ubuntu-24.04-arm
+            binary: check-linux-arm64
+          - runner: macos-latest
+            binary: check-darwin-arm64
+          - runner: macos-15-intel
+            binary: check-darwin-amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: testdata/go.mod
+          cache: false
+      - name: Run one case per user path and compare with testdata/expected
+        shell: bash
+        env:
+          BINARY: ../gapps-brand/bin/${{ matrix.binary }}
+        run: cd testdata && go test -count=1 ./...
+      - name: Run the same cases with the PCRE2 interpreter instead of the JIT
+        if: ${{ !startsWith(matrix.runner, 'windows') }}
+        shell: bash
+        env:
+          BINARY: ../gapps-brand/bin/${{ matrix.binary }}
+        run: cd testdata && NO_JIT=1 go test -count=1 ./...
+
+  vocabulary:
+    name: Vocabulary compiles with the shipped binaries on ${{ matrix.binary }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            binary: check-windows-amd64.exe
+          - runner: windows-11-arm
+            binary: check-windows-arm64.exe
+          - runner: ubuntu-latest
+            binary: check-linux-amd64
+          - runner: ubuntu-24.04-arm
+            binary: check-linux-arm64
+          - runner: macos-latest
+            binary: check-darwin-arm64
+          - runner: macos-15-intel
+            binary: check-darwin-amd64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load gapps-brand/vocabulary with the binary and fail on a compile or syntax error
+        shell: bash
+        env:
+          BINARY: ${{ matrix.binary }}
+        run: |
+          # The binary loads the vocabulary next to it when it starts and compiles every
+          # pattern. A pattern it cannot compile makes it print the error on stderr and exit
+          # with 2. A text without findings gives exit 0 and an empty stderr.
+          printf 'Hei.\n' > probe.md
+          status=0
+          "gapps-brand/bin/$BINARY" probe.md 2> stderr.txt || status=$?
+          cat stderr.txt
+          if [ "$status" -ne 0 ] || [ -s stderr.txt ]; then
+            echo "::error::$BINARY cannot compile gapps-brand/vocabulary (exit $status). A new release is blocked until regexp-checker hands off binaries that support it."
+            exit 1
+          fi
+
+  checksums:
+    name: Binaries match their checksums
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify every binary against SHA256SUMS
+        working-directory: gapps-brand/bin
+        run: sha256sum -c SHA256SUMS

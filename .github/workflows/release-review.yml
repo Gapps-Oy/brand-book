@@ -1,0 +1,204 @@
+name: Release review
+
+# The Thursday release review. A push to main that changes the binaries or the vocabulary starts a draft
+# release note, held in a draft GitHub release, that links the green check runs of the commit. A tag is created only after a
+# human approves the job Approve and tag in the environment release, whose required reviewers
+# are set in the repository settings. The tag starts release.yml, which verifies, tests,
+# attests and publishes. Nothing is published without that approval.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - gapps-brand/bin/**
+      - gapps-brand/vocabulary/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-review
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  draft:
+    name: Draft the release note
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      checks: read
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+      release: ${{ steps.next.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the vocabulary check of the commit on all six binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # No tag is computed unless every binary compiled the vocabulary of this commit.
+          # binaries.yml starts on the same push, so wait until its six jobs have finished.
+          name='Vocabulary compiles with the shipped binaries'
+          deadline=$((SECONDS + 3600))
+          while :; do
+            gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" --paginate \
+              -q '.check_runs[]' \
+              | jq -s --arg name "$name" '[.[] | select(.name | startswith($name))]' > vocabulary.json
+            total=$(jq length vocabulary.json)
+            open=$(jq '[.[] | select(.status != "completed")] | length' vocabulary.json)
+            if [ "$total" -ge 6 ] && [ "$open" -eq 0 ]; then break; fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The vocabulary check of $GITHUB_SHA did not finish on all six binaries in time."
+              exit 1
+            fi
+            sleep 30
+          done
+          bad=$(jq -r '.[] | select(.conclusion != "success") | "\(.name): \(.conclusion)"' vocabulary.json)
+          if [ -n "$bad" ]; then
+            echo "$bad"
+            echo "::error::The vocabulary of $GITHUB_SHA does not compile with the shipped binaries, so no tag is computed."
+            exit 1
+          fi
+      - name: Compute the next semver tag
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$last" ]; then
+            tag=v0.1.0
+            reason="No release tag exists yet, so the first release is $tag."
+            range=$GITHUB_SHA
+          else
+            if [ "$(git rev-list -n 1 "$last")" = "$GITHUB_SHA" ]; then
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              echo "$last already points at $GITHUB_SHA, nothing to release." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            range="$last..$GITHUB_SHA"
+            # Patch when every commit since the last tag came from the hand-off pull request of
+            # regexp-checker, which carries the label automated-update, minor otherwise.
+            bump="patch"
+            for c in $(git rev-list "$range"); do
+              labels=$(gh api "repos/$REPO/commits/$c/pulls" -q '.[].labels[].name')
+              if grep -qx automated-update <<< "$labels"; then
+                continue
+              fi
+              bump=minor
+              break
+            done
+            major=${last#v}; major=${major%%.*}
+            rest=${last#v*.}; minor=${rest%%.*}
+            patch=${rest#*.}
+            if [ "$bump" = patch ]; then
+              tag="v$major.$minor.$((patch + 1))"
+              reason="Every commit since $last is an automatic update, so the patch number rises."
+            else
+              tag="v$major.$((minor + 1)).0"
+              reason="A commit since $last is not an automatic update, so the minor number rises."
+            fi
+          fi
+          {
+            echo "release=true"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "# Release note draft for $tag"
+            echo
+            echo "Commit $GITHUB_SHA. $reason"
+            echo
+            echo "## Changes"
+            echo
+            git log --format='- %s (%h)' "$range"
+            echo
+          } > note.md
+      - name: Wait for the check runs of the commit and list the green ones
+        if: steps.next.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          deadline=$((SECONDS + 4800))
+          while :; do
+            gh api "repos/$REPO/commits/$GITHUB_SHA/check-runs?per_page=100" --paginate \
+              -q '.check_runs[]' \
+              | jq -s --arg run "/actions/runs/$GITHUB_RUN_ID/" \
+                '[.[] | select((.details_url // "") | contains($run) | not)]' > checks.json
+            total=$(jq length checks.json)
+            open=$(jq '[.[] | select(.status != "completed")] | length' checks.json)
+            if [ "$total" -gt 0 ] && [ "$open" -eq 0 ]; then break; fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The check runs of $GITHUB_SHA did not finish in time."
+              exit 1
+            fi
+            sleep 60
+          done
+          {
+            echo "## Check runs"
+            echo
+            jq -r '.[] | select(.conclusion == "success") | "- [\(.name)](\(.html_url))"' checks.json
+            echo
+          } >> note.md
+          bad=$(jq -r '.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "\(.name): \(.conclusion)"' checks.json)
+          if [ -n "$bad" ]; then
+            {
+              echo "## Not green"
+              echo
+              while read -r line; do echo "- $line"; done <<< "$bad"
+            } >> note.md
+            cat note.md >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::A check run of $GITHUB_SHA is not green, so the release is not offered for approval."
+            exit 1
+          fi
+          cat note.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Create the draft GitHub release that holds the note
+        if: steps.next.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          # A draft of an earlier run that was never approved is replaced. release.yml
+          # publishes the draft after the tag exists and the binaries are attached.
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft 2> /dev/null)" = true ]; then
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file note.md
+
+  approve:
+    name: Approve and tag
+    needs: draft
+    if: needs.draft.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Create the App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.UPDATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.UPDATE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Create the tag on the reviewed commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.draft.outputs.tag }}
+        run: |
+          # A tag made with the App token, unlike one made with GITHUB_TOKEN, starts release.yml.
+          gh api "repos/$REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+          echo "Tagged $TAG at $GITHUB_SHA. release.yml verifies, builds, attests and publishes it." >> "$GITHUB_STEP_SUMMARY"

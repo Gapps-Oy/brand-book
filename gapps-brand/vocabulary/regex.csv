@@ -23,4 +23,4 @@ gapps-oy,\bGapps (?:OY|oy)\b,yhtiön nimi on Gapps Oy,virhe
 monday-crm,\bMonday CRM\b,tuotenimi on monday CRM pienellä,virhe
 business-id,\b(?:Business-ID|Business Id|BusinessID)\b,kirjoitusasu on Business ID,huomio
 lista,"^\s*(?:[-*+•]|\d+[.)])\s+",kirjoita kokonaisia lauseita listan sijaan,huomio
-otsikko-isot,"^{suomi}#+\s+\S+(?:\s+\S+)*?\s+-?(?P<osuma>(?!(?:{erisnimet}))(?![A-ZÅÄÖ]{2,}\b)[A-ZÅÄÖ]\w*)",suomenkielisessä otsikossa vain ensimmäinen kirjain on iso,huomio
+otsikko-isot,"^{suomi}#+\s+\S+(?:\s+\S+)*?\s+-?(?<osuma>(?!(?:{erisnimet}))(?![A-ZÅÄÖ]{2,}\b)[A-ZÅÄÖ]\w*)",suomenkielisessä otsikossa vain ensimmäinen kirjain on iso,huomio

@@ -9,7 +9,7 @@ working on their behalf. It follows the
 
 - Report a bug or request a feature by opening an issue.
 - Propose a change by opening a pull request.
-- Ask questions of Jaakko Korhonen, who reviews pull requests.
+- Ask questions in an issue. The maintainers at Gapps review pull requests.
 
 ## Before you start
 
@@ -49,11 +49,28 @@ issue or in the pull request description.
 
 1. Create a branch from `main`.
 2. Make the change and add automated tests for its acceptance criteria.
-   Run the tests with `python3 gapps-brand/scripts/check_text.py gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
+   Run the tests with `cd testdata && BINARY=../gapps-brand/bin/check-<os>-<cpu> go test -count=1 ./...`, and check the text with
+   `gapps-brand/bin/check-<os>-<cpu> gapps-brand/references/*.md gapps-brand/SKILL.md README.md`.
 3. Open a pull request that states what the change does and why, and that
    contains the specification or links to the issue that holds it.
 4. Another maintainer reviews it for purpose, correctness, readability and
    the rules in this guide. Authors cannot approve their own changes.
+
+## Changing the checker
+
+The source of the checker lives in the private repository regexp-checker, and its build and update
+rules are in that repository's own contribution guide. The binaries in `gapps-brand/bin` reach this
+repository only through the pull request that regexp-checker opens after its tests pass.
+Do not edit them by hand.
+
+`testdata/expected` is the specification of the data model of the checker's output with the Gapps vocabulary, which is the fields of each finding, the fixed text and the exit code. Change it only with
+`cd testdata && UPDATE_EXPECTED=1 BINARY=../gapps-brand/bin/check-<os>-<cpu> go test -count=1 ./...`, and judge from the pull
+request diff of `testdata/expected` whether each new, changed or lost finding is right.
+
+Dependabot opens the pull requests for the actions. A maintainer reviews the
+diff and approves it after the required checks pass, like any other change. A
+release is published only after a human approves the Thursday release review in the
+environment `release` of this repository.
 
 These steps follow the
 [Gapps software development process](https://github.com/Gapps-Oy/license-templates/blob/main/DEVELOPMENT-PROCESS.md).
