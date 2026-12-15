@@ -68,9 +68,7 @@ Do not edit them by hand.
 request diff of `testdata/expected` whether each new, changed or lost finding is right.
 
 Dependabot opens the pull requests for the actions. A maintainer reviews the
-diff and approves it after the required checks pass, like any other change. A
-release is published only after a human approves the Thursday release review in the
-environment `release` of this repository.
+diff and approves it after the required checks pass, like any other change. Merging a reviewed change under `gapps-brand/` authorizes publication. The default bump is a patch. Choose at most one of `release:minor`, `release:major` and `release:skip` before merging. See [the release process](docs/paths/ci.md#publish-flow).
 
 These steps follow the
 [Gapps software development process](https://github.com/Gapps-Oy/license-templates/blob/main/DEVELOPMENT-PROCESS.md).

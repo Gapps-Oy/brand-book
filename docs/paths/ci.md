@@ -1,10 +1,10 @@
 # CI checks the published binaries
 
-**Role.** The GitHub Actions workflows `.github/workflows/binaries.yml`, `codeql.yml`, `release-review.yml` and `release.yml`.
+**Role.** The GitHub Actions workflows `.github/workflows/binaries.yml`, `codeql.yml` and `release.yml`.
 
 **Goal.** Prove that every published binary gives the findings that the user paths describe on its own operating system and CPU with the Gapps vocabulary, and that the committed binaries are the ones that were approved for publishing.
 
-**Trigger.** A pull request, a push to `main` or a manual run starts `binaries.yml`. A push to `main` that changes `gapps-brand/bin` or `gapps-brand/vocabulary` starts the release review, and a tag `v*` starts the release.
+**Trigger.** Pull requests and manual runs start `binaries.yml`. On pushes to main, `release.yml` calls the same checks before publication.
 
 ## Steps
 
@@ -30,35 +30,23 @@ The consequence is that the build and the CI of regexp-checker never read `testd
 
 ## Publish flow
 
-Nothing is published by a workflow alone. The path from a new upstream release to a published binary has these stages. The only human approvals are the pull request to this repository and the environment `release` here.
+A maintainer reviews the changes. For `auto/update-checker`, use the command in the pull request to compare the checksum file to the private CI artifact. Review the filtered source too.
+Merge through protected main after approval and required checks. A push to a tag cannot start publication.
+Main runs the style, platform cases, vocabulary and checksum jobs. All must pass. Only changes under `gapps-brand/` qualify. Changes to repository documentation, tests or the source mirror alone do not release.
+The workflow finds the merged pull request for the exact commit. The first release is `v0.1.0`. Later changes default to patch. Apply one label before merge to override it.
 
-```mermaid
-flowchart TD
-    D[Wednesday 03:00 UTC, regexp-checker downloads Go, zig and PCRE2] --> V{Checksum and signature match?}
-    V -- no --> S1[Stop, nothing is written]
-    V -- yes --> B[Build every binary, C compiler warnings are errors]
-    B --> T[Tests and scans, every finding fails]
-    B -- fails --> F[Issue with the log excerpt in regexp-checker, nothing is passed on]
-    T -- fails --> F
-    T --> PR[Pull request to brand-book with gapps-brand/bin and SHA256SUMS]
-    PR --> RC{Required checks pass in brand-book?}
-    RC -- no --> S2[Not merged]
-    RC -- yes --> A{Thursday, a maintainer approves the pull request?}
-    A -- no --> S3[Not merged]
-    A -- yes --> M[Merge to main]
-    M --> G[Release review draws the note and a human approves the tag in the environment release]
-    G --> P[release.yml attests the binaries and publishes them with SHA256SUMS]
-```
+| Label | Result from v1.2.3 |
+| --- | --- |
+| None | v1.2.4 |
+| `release:minor` | v1.3.0 |
+| `release:major` | v2.0.0 |
+| `release:skip` | No release |
 
-The stages before the pull request are described in the CI path of regexp-checker.
+Conflicting labels stop the job. The serialized job attests the six files and uses the release App to create the tag on the tested commit, upload the binaries and manifest to a draft and publish it. Rerun a failed job to resume the same tag. A published version stays unchanged. An older commit already covered by a newer release is skipped.
 
-## Decisions
+### Setup
 
-Each decision here has its reason, so that a reader can reproduce it. The security policy states the same decisions from the security side.
-
-### Release cadence
-
-Upstream projects release on Tuesday in California time. The Wednesday run at 03:00 UTC updates everything to the latest release and tests it. Dependabot picks a GitHub Action or Go module only when it is at least seven days old, so such a release of Tuesday is picked on the Wednesday of the following week. On Thursday a human reads the test results and approves publishing. The seven days apply to Dependabot only, because zizmor's dependabot-cooldown audit requires them. The Go toolchain, zig and PCRE2 have no age limit, and the Wednesday to Thursday review is their cooldown. The reason for the fixed days is that a security fix reaches a binary only through a rebuild, so everything updates automatically to the latest, and a fixed day for the human review keeps the approval deliberate and not a reaction to each upstream release. Nothing is published when it does not build or has an error, a vulnerability or a warning.
+Install a private release App only on brand-book with Contents write access. Set repository Actions secrets `RELEASE_APP_CLIENT_ID` and `RELEASE_APP_PRIVATE_KEY`. Restrict creation of `v*` tags to that App and keep updates and deletions blocked in a separate rule without bypass. Protect main with a required approval, dismissal of stale reviews and required binary checks. Keep release credentials separate from the hand-off App. No release environment approval is needed.
 
 ### Findings policy
 
@@ -66,9 +54,7 @@ Every scanner finding fails the check, warnings included. A scanner that is allo
 
 ### Repository split
 
-The Go source and the CI live in the private repository regexp-checker. It builds, tests and scans. After its Wednesday tests pass, it opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`. This repository keeps the attestation and the release. The reason is that artifact attestations in a private repository need GitHub Enterprise Cloud, and Gapps has GitHub Team, so attestations that a public verifier can check are made only in the public repository. The attestation shows that a workflow of this repository published these bytes from this commit. It is not a claim about how the binaries were built. See [using artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds).
-
-GitHub Team refuses required reviewers on environments of private repositories. The only human approval is therefore the pull request to this repository together with the environment `release` here. Regexp-checker has no approval step.
+The Go source and the CI live in the private repository regexp-checker. It builds, tests and scans. After its main checks pass, it opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`. This repository keeps the attestation and the release. The reason is that artifact attestations in a private repository need GitHub Enterprise Cloud, and Gapps has GitHub Team, so attestations that a public verifier can check are made only in the public repository. The attestation shows that a workflow of this repository published these bytes from this commit. It is not a claim about how the binaries were built. See [using artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds).
 
 ### Public logs
 
@@ -77,37 +63,6 @@ Logs, issues and deployment history of this repository are public. They hold no 
 ### Updates
 
 Dependabot owns the GitHub Actions of this repository, which are pinned by full commit SHA with a version comment. The Go modules, the Go toolchain, zig and PCRE2 are updated in regexp-checker.
-
-### Semver
-
-Every release tag is `vMAJOR.MINOR.PATCH`. An update pull request bumps the patch number, and an own change bumps the minor number. The first tag is `v0.1.0`. A major bump is a decision of a person. `release-review.yml` computes the tag, patch when every commit since the last tag came from an update and minor otherwise.
-
-### Required checks
-
-The job names are read from the workflows. A branch ruleset on `main` requires these checks.
-
-| Workflow | Job name |
-| --- | --- |
-| `binaries.yml` | Brand book style |
-| `binaries.yml` | User paths on each of the six binaries, such as `User paths on check-linux-amd64` |
-| `binaries.yml` | Vocabulary compiles with the shipped binaries on each of the six binaries, such as `Vocabulary compiles with the shipped binaries on check-linux-amd64` |
-| `binaries.yml` | Binaries match their checksums |
-| `codeql.yml` | CodeQL on go |
-| `codeql.yml` | CodeQL on c-cpp |
-
-The release job in `release.yml` is named Attest and publish the binaries. It builds nothing. It runs after the job Verify and test the tagged binaries.
-
-The secrets of the update and the tag live in the repositories that use them. The checks of regexp-checker are listed in its own CI path.
-
-## Release review
-
-`.github/workflows/release-review.yml` starts on a push to `main` that changes `gapps-brand/bin` or `gapps-brand/vocabulary`, and by hand. Before it computes a tag it waits for the six jobs Vocabulary compiles with the shipped binaries on the commit and stops unless all six passed. It then computes the next semver tag, waits for the check runs of the commit, holds a draft release note that links the green ones in a draft GitHub release, and fails when one is not green. A second job in the environment `release` then waits for a required reviewer. After the approval it creates the tag, and the tag starts `release.yml`, which first requires the tagged commit to be on `main`, verifies the checksums and runs the user path cases on the Linux x86 binary with the JIT and with the interpreter. It then attests the binaries, attaches them with `SHA256SUMS` to the draft release and publishes it. The tag is the only way to publish, and a tag ruleset limits who can create one.
-
-Before the approval the reviewer checks the hand-off. The pull request body names the source commit and the run id of the regexp-checker CI run. The reviewer runs the one command given in that body, `gh run download RUN -R Gapps-Oy/regexp-checker -n binaries -D DIR && diff DIR/SHA256SUMS gapps-brand/bin/SHA256SUMS` with the run id in place of RUN. The command downloads the `SHA256SUMS` artifact of that run and compares it with the `SHA256SUMS` of the pull request. A match shows that the checksums carried by the pull request are the ones that run produced. This comparison and the artifact attestation are the only evidence for the binaries. No build provenance is claimed. The check does not rebuild the binaries and does not verify that the source commit named in the body produced them.
-
-## What blocks publishing
-
-Any of the following stops a release. The job Vocabulary compiles with the shipped binaries is not a required check, because a vocabulary may contain any rules, odd ones included, and compiling with the binaries is not a requirement for it. Its result shows in the pull request and stops neither a merge nor a release. A failure before the hand-off in regexp-checker, such as a download whose checksum or signature does not match, a build that fails or has a compiler warning, or a failing test or scan, opens no pull request. A `SHA256SUMS` that does not match the binaries fails the checksum job. A path case on any of the six platforms whose data-model output differs from `testdata/expected`, including the interpreter run with `NO_JIT=1` on Linux and macOS, fails the paths job, and a `virhe` finding in the repository's own text fails the style job. A failing required check on the hand-off pull request, or a missing approval by a maintainer, keeps it from merging. Without the approval in the release review there is no tag, and only a tag `v*` starts `release.yml`. A tagged commit that is not on `main`, a `SHA256SUMS` mismatch or a failing Linux x86 path case in `release.yml` stops the publishing.
 
 ## Data models
 
