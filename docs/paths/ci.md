@@ -1,6 +1,6 @@
 # CI checks the published binaries
 
-**Role.** The GitHub Actions workflows `.github/workflows/binaries.yml`, `codeql.yml` and `release.yml`.
+**Role.** The GitHub Actions workflows `.github/workflows/binaries.yml` and `release.yml`.
 
 **Goal.** Prove that every published binary gives the findings that the user paths describe on its own operating system and CPU with the Gapps vocabulary, and that the committed binaries are the ones that were approved for publishing.
 
@@ -18,7 +18,7 @@ The job Vocabulary compiles with the shipped binaries runs once for each of the 
 
 The job Binaries match their checksums verifies every binary against `gapps-brand/bin/SHA256SUMS`.
 
-The workflow `codeql.yml` runs CodeQL with the `security-and-quality` queries on the checker source in `go/`, once for Go and once for C and C++, which covers the cgo wrappers and the vendored PCRE2 and sljit. It starts on a pull request, a push to `main`, every Monday and by hand. Both languages use the manual build mode, and the build step compiles the cgo binary in `go/` for Linux with `go build -trimpath -buildvcs=false`, with the Go version of `go/go.mod`. The workflow has the permission `contents: read`, and each job adds only `security-events: write`. The actions are pinned by full commit SHA with a version comment. The analysis writes SARIF files and does not upload them itself. The job uploads them with a category for each language and then fails when any SARIF run holds a result, so every finding fails the check, warnings included. The workflow has no suppression, no query filter, no ignored path and no configuration file that excludes anything. It does not check that `go/` exists, so it fails until the first source hand-off is merged.
+The checker source is in `regexp-checker/go`. Its `security.yml` workflow runs staticcheck and gosec for Go and cppcheck for C. It also checks the C libraries and the Go binaries for known vulnerabilities. The hand-off job depends on the security checks. This repository tests the binaries against the vocabulary.
 
 ## Two user rules
 
