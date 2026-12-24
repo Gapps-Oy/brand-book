@@ -27,7 +27,7 @@ On Linux and macOS the checker runs PCRE2 with its JIT and falls back to the PCR
 
 ## Source
 
-The checker is built from Go source in the private repository regexp-checker, which hands the binaries back to this repository by pull request after a human approves them. This repository holds the published binaries, the vocabulary and the release. On Wednesday regexp-checker updates Go, zig and PCRE2, and on Thursday a release review draws up the release note and a human approves it. Nothing is published unless the build, the tests and the scans are clean and the required checks pass. See [CI](docs/paths/ci.md).
+The private regexp-checker repository builds and tests the checker and updates one pull request here. A maintainer checks the artifact and merges the pull request. Changes under `gapps-brand/` are released automatically after the checks pass on main. See [CI](docs/paths/ci.md).
 
 The user paths of the checker are described in the documents for the [language model](docs/paths/language-model.md), the [terminal](docs/paths/terminal.md) and [CI](docs/paths/ci.md).
 
