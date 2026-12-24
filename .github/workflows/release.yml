@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   checks:
-    uses: ./.github/workflows/binaries.yml
+    uses: $/.github/workflows/binaries.yml
 
   publish:
     needs: checks
