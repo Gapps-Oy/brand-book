@@ -1,6 +1,6 @@
 # MIT License
 
-This license covers the source code in this repository: `gapps-brand/scripts/` and `gapps-brand/styles/`. Other content is licensed in LICENSE-content.md.
+This license covers the source code in this repository: `go/`, `gapps-brand/bin/` and `gapps-brand/styles/`. Other content is licensed in LICENSE-content.md.
 
 Copyright (c) 2026 Gapps Oy (Business ID 2348291-1)
 

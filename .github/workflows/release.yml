@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: $/.github/workflows/binaries.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    concurrency: brand-book-release
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select version for the merged pull request
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/version.sh >> "$GITHUB_OUTPUT"
+      - name: Create a short-lived release token
+        if: steps.version.outputs.tag
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Attest that this workflow published each binary
+        if: steps.version.outputs.tag
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: gapps-brand/bin/check-*
+      - name: Publish the verified commit
+        if: steps.version.outputs.tag
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: bash .github/publish.sh

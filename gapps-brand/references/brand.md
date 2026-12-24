@@ -4,7 +4,7 @@
 
 The promise is "Ihmiskeskeistä techiä". Gapps makes work smooth and secure, with people first.
 
-People come before technology. Everything starts from the person, and the aim is joy in new ways of working. Gapps builds a culture of development by planting the seed of a culture of smoothness and developing daily processes together with the customer. Change is never finished, so change management is a shared journey rather than a project.
+People come before technology. Everything starts from the person, and the aim is joy in new ways of working. Gapps builds a culture of development by planting the seed of a culture of smoothness and developing daily processes together with the customer. Change is never finished, so leading change is a shared journey rather than a project.
 
 The site backs this with 15 years of experience, over 600 customers and the Google Cloud Partner of the Year 2025 award in Finland.
 
@@ -24,7 +24,7 @@ Gapps titles are in English. Use the current title, never the old one.
 | Project Engineer or Project Architect | Project Consultant |
 | Major Incident Manager | |
 
-Write a full title as title, team and unit separated by commas: "Jaakko Korhonen, Service Lead, Secure Infrastructure & Platform, Essentials". In Finnish text the title follows the name after a comma in the same way.
+Write a full title as title, team and unit separated by commas: "Maija Meikäläinen, Service Lead, Secure Infrastructure & Platform, Essentials". In Finnish text the title follows the name after a comma in the same way.
 
 Service names follow the same rule: Operational Support, not Functional Support, Service Fee, not fixed-fee, and Maintenance Window, not Event Window. <!-- check-text: ignore -->
 
@@ -51,6 +51,8 @@ The hero uses a strong yellow photo background with a white pattern. Its exact v
 ## Typography
 
 Inter is used for everything, in weights 400, 500, 600, 700 and 800. Headings are set in 800, body text in 400 and buttons in 600. Body text on the web page is large and airy, 25 px with a line height of 1.4.
+
+The font ships in `assets/fonts` under the SIL Open Font License 1.1. `styles/base.css` loads the WOFF2 files for web pages, and the TTF files can be installed for documents and slides. Keep `OFL.txt` next to the fonts when they are copied or shared.
 
 ## Imagery
 

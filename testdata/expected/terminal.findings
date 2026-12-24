@@ -1,0 +1,12 @@
+testdata/cases/draft.md	5	17	huomio	-	Yhdessä	suomenkielisessä otsikossa vain ensimmäinen kirjain on iso	
+testdata/cases/draft.md	7	12	virhe	-	IT palvelutalo	lyhenne liitetään yhdysmerkillä	IT-palvelutalo
+testdata/cases/draft.md	7	44	huomio	-	maailmanluokan	ei superlatiiveja ilman lähdettä	konkreettinen näyttö
+testdata/cases/draft.md	7	67	virhe	-	  	kaksi välilyöntiä peräkkäin	
+testdata/cases/draft.md	8	11	virhe	-	G Suite	vanha tuotenimi	Google Workspace
+testdata/cases/draft.md	8	33	virhe	-	Google Workspace ratkaisu	monisanainen alkuosa välilyönnillä ja yhdysmerkillä	Google Workspace -ratkaisu
+testdata/cases/draft.md	8	74	virhe	-	 (vaiheittain)	ei sulkeita proosassa vaan oma lause tai pilkku	
+testdata/cases/draft.md	9	20	virhe	-	 - 	ei viivaa lauseiden välissä vaan piste tai pilkku	
+testdata/cases/draft.md	9	36	virhe	-	!!	vain yksi huutomerkki	
+testdata/cases/draft.md	9	39	virhe	-	Gapps oy	yhtiön nimi on Gapps Oy	
+testdata/cases/draft.md	11	1	huomio	-	- 	kirjoita kokonaisia lauseita listan sijaan	
+testdata/cases/draft.md	12	1	huomio	-	- 	kirjoita kokonaisia lauseita listan sijaan	
