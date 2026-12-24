@@ -10,7 +10,7 @@ Only the latest release and the main branch are supported.
 
 ## Supply chain
 
-The binaries are built in the private repository regexp-checker, which holds the Go source, pins the versions of Go, zig and PCRE2, verifies every source before use and scans the result. That repository opens a pull request to this repository that carries `gapps-brand/bin/*` and `SHA256SUMS`. Which sources it accepts and how it verifies them is described in the security policy of regexp-checker.
+The binaries are built in the private repository regexp-checker, which holds the Go source, pins the versions of Go, zig and PCRE2, verifies every source before use and scans the result. That repository opens a pull request to this repository that carries `gapps-brand/bin/*`, `SHA256SUMS` and a filtered copy of the Go source in `go/`, which is never edited here. Which sources it accepts and how it verifies them is described in the security policy of regexp-checker.
 
 This repository verifies what it receives. The job Binaries match their checksums checks every binary against `SHA256SUMS`. That shows that the binaries are intact within the pull request, and not who built them. The job User paths runs every binary on its own platform against the cases in `testdata/expected` and compares the findings, the fixed text and the exit code. Nothing is published without the required checks, a maintainer's approval of the pull request and a tag. The reviewed merge authorizes publication after the main checks pass. The release workflow then records a GitHub artifact attestation for each binary. The attestation shows that a workflow of this repository published these bytes from the tagged commit. A user can check a downloaded binary with `gh attestation verify BINARY --repo Gapps-Oy/brand-book` and against `SHA256SUMS`.
 
@@ -26,7 +26,7 @@ Dependency updates remain scheduled. Publication follows a reviewed merge under 
 
 Findings policy. Every scanner finding fails the check, warnings included. The one exception is an OSV or NVD entry whose affected functions are only `pcre2_*_16` or `pcre2_*_32`, which is not applicable because the build compiles `PCRE2_CODE_UNIT_WIDTH=8` only. Every other finding fails.
 
-Repository split. The Go source and CI live in the private repository regexp-checker, which builds, tests and scans and, after its tests pass, opens a pull request here with `gapps-brand/bin/*` and `SHA256SUMS`. A maintainer approves the pull request here. This repository keeps attestation and release, because artifact attestations in private repositories need GitHub Enterprise Cloud and Gapps has GitHub Team.
+Repository split. The Go source and CI live in the private repository regexp-checker, which builds, tests and scans and, after its tests pass, opens a pull request here with `gapps-brand/bin/*`, `SHA256SUMS` and a filtered copy of the Go source in `go/`. A maintainer approves the pull request here. This repository keeps attestation and release, because artifact attestations in private repositories need GitHub Enterprise Cloud and Gapps has GitHub Team.
 
 Public logs. Logs, issues and deployment history here are public, so they hold no personal data, names, keys, secrets or infrastructure markings. The logs of regexp-checker are private.
 

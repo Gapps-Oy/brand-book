@@ -59,7 +59,8 @@ issue or in the pull request description.
 ## Changing the checker
 
 The source of the checker lives in the private repository regexp-checker, and its build and update
-rules are in that repository's own contribution guide. The binaries in `gapps-brand/bin` reach this
+rules are in that repository's own contribution guide. The copy in `go/` comes with each hand-off and
+is never edited here. The binaries in `gapps-brand/bin` reach this
 repository only through the pull request that regexp-checker opens after its tests pass.
 Do not edit them by hand.
 
